@@ -1,0 +1,163 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { createClient } from "../lib/supabase-browser";
+import { compressImage } from "../lib/compress";
+import { TERMS_TEXT, PRIVACY_TEXT } from "./legal-content";
+import Link from "next/link";
+
+let navReady = false;
+let navStyle = { left: 0, width: 0 };
+
+export default function Chrome({ children }) {
+  const [modal, setModal] = useState(null);
+  const pathname = usePathname();
+  const hideChrome = pathname === "/login" || pathname === "/signup";
+
+  if (hideChrome) return <>{children}</>;
+
+  return (
+    <>
+      {children}
+
+      <footer style={{ maxWidth: 600, margin: "40px auto 130px", padding: "0 16px", textAlign: "center", fontSize: 13, color: "var(--sub)" }}>
+        <div style={{ fontWeight: 700, color: "var(--c)" }}>noti by F.I PROJETTE</div>
+        <div style={{ marginTop: 6 }}>
+          <button onClick={() => setModal("terms")} style={{ color: "var(--cd)", textDecoration: "underline", margin: "0 8px" }}>利用規約</button>
+          <button onClick={() => setModal("privacy")} style={{ color: "var(--cd)", textDecoration: "underline", margin: "0 8px" }}>プライバシーポリシー</button>
+        </div>
+      </footer>
+
+      <div style={{ position: "fixed", bottom: 16, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 10, alignItems: "center" }}>
+        <NavBar pathname={pathname} />
+        <button className="fab" style={{ position: "static" }} onClick={() => setModal("post")} aria-label="投稿する">＋</button>
+      </div>
+
+      {modal && (
+        <div className="ov" onClick={(e) => { if (e.target === e.currentTarget) setModal(null); }}>
+          <div className="sheet">
+            {modal === "terms" && <LegalView text={TERMS_TEXT} onClose={() => setModal(null)} />}
+            {modal === "privacy" && <LegalView text={PRIVACY_TEXT} onClose={() => setModal(null)} />}
+            {modal === "post" && <PostForm onDone={() => { setModal(null); location.reload(); }} onClose={() => setModal(null)} />}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function NavBar({ pathname }) {
+  const homeRef = useRef();
+  const searchRef = useRef();
+  const meRef = useRef();
+  const [style, setStyle] = useState(navStyle);
+  const [squish, setSquish] = useState(false);
+
+  const activeKey = pathname.startsWith("/u/") ? "/me" : pathname;
+
+  useEffect(() => {
+    const map = { "/": homeRef, "/search": searchRef, "/me": meRef };
+    const el = map[activeKey]?.current;
+    if (!el) return;
+
+    const next = { left: el.offsetLeft, width: el.offsetWidth };
+    const moved = navStyle.left !== next.left || navStyle.width !== next.width;
+    navStyle = next;
+    setStyle(next);
+
+    if (!navReady) {
+      navReady = true;
+    } else if (moved) {
+      setSquish(true);
+      const t = setTimeout(() => setSquish(false), 380);
+      return () => clearTimeout(t);
+    }
+  }, [activeKey]);
+
+  return (
+    <nav style={{ display: "flex", gap: 4, background: "#fff", border: "1px solid #DCE7E8", borderRadius: 99, padding: 6, boxShadow: "0 10px 30px rgba(40,70,75,.15)" }}>
+      <div
+        className={`glass-pill${squish ? " squish" : ""}`}
+        style={style}
+      />
+      <Link ref={homeRef} href="/" className={activeKey === "/" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none" }}>ホーム</Link>
+      <Link ref={searchRef} href="/search" className={activeKey === "/search" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none" }}>検索</Link>
+      <Link ref={meRef} href="/me" className={activeKey === "/me" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none" }}>プロフィール</Link>
+    </nav>
+  );
+}
+
+function LegalView({ text, onClose }) {
+  return (
+    <div>
+      <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.9 }}>{text}</div>
+      <button className="btn" style={{ marginTop: 16 }} onClick={onClose}>閉じる</button>
+    </div>
+  );
+}
+
+function PostForm({ onDone, onClose }) {
+  const [imgFile, setImgFile] = useState(null);
+  const [imgPreview, setImgPreview] = useState(null);
+  const [body, setBody] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [msg, setMsg] = useState("");
+  const fileRef = useRef();
+  const supabase = createClient();
+
+  function pickImage(e) {
+    const f = e.target.files[0]; if (!f) return;
+    setImgFile(f); setImgPreview(URL.createObjectURL(f));
+  }
+  function clearImage() {
+    setImgFile(null); setImgPreview(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    setMsg("");
+    if (!body.trim() && !imgFile) { setMsg("画像かテキスト、どちらかを入れてください"); return; }
+    setPosting(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { location.href = "/login"; return; }
+      let image_path = null;
+      if (imgFile) {
+        const blob = await compressImage(imgFile, 1000);
+        image_path = `${user.id}/${Date.now()}.jpg`;
+        const { error: upErr } = await supabase.storage.from("posts").upload(image_path, blob, { contentType: "image/jpeg" });
+        if (upErr) throw upErr;
+      }
+      const { error } = await supabase.from("posts").insert({ user_id: user.id, body: body.trim(), image_path });
+      if (error) throw error;
+      onDone();
+    } catch (err) {
+      setMsg("投稿できませんでした：" + err.message);
+      setPosting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <p style={{ fontWeight: 700, fontSize: 18, marginBottom: 14 }}>いまをシェア</p>
+      {imgPreview && (
+        <div style={{ marginBottom: 10 }}>
+          <img src={imgPreview} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14 }} />
+          <button type="button" className="ghost btn" style={{ marginTop: 6, width: "auto", padding: "6px 14px" }} onClick={clearImage}>画像をはずす</button>
+        </div>
+      )}
+      <div className="field">
+        <textarea rows={3} maxLength={140} placeholder="いまなにしてる？(画像だけでもOK)" value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} style={{ display: "none" }} />
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={() => fileRef.current.click()}>画像を選ぶ</button>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={onClose}>やめる</button>
+        <button className="btn" style={{ width: "auto", padding: "10px 20px" }} type="submit" disabled={posting}>{posting ? "投稿中…" : "投稿する"}</button>
+      </div>
+      {msg && <div className="err">{msg}</div>}
+    </form>
+  );
+}
