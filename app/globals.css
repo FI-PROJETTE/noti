@@ -86,3 +86,22 @@ nav a .nav-label{white-space:nowrap}
 .follow-pill{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;z-index:62;padding:11px 20px;border-radius:99px;font-size:14px;font-weight:700;background:var(--c);color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .15s,background .2s;animation:islandIn .35s cubic-bezier(.2,1.2,.4,1) both}
 .follow-pill:active{transform:scale(.94)}
 .follow-pill.active{background:rgba(255,255,255,.92);color:var(--cd)}
+
+.menu-ov{position:fixed;inset:0;z-index:55;background:rgba(20,32,34,0);transition:background .32s ease}
+.menu-ov.show{background:rgba(20,32,34,.4)}
+.menu-panel{position:fixed;top:0;right:0;bottom:0;width:min(78vw,360px);background:var(--bg);box-shadow:-10px 0 40px rgba(0,0,0,.25);padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto;transform:translateX(100%);transition:transform .38s cubic-bezier(.22,.9,.25,1)}
+.menu-panel.show{transform:translateX(0)}
+.menu-title{font-weight:900;font-size:19px;opacity:0;transition:opacity .3s ease .15s}
+.menu-panel.show .menu-title{opacity:1}
+.menu-sec{margin-top:22px}
+.menu-sec-label{font-size:12px;color:var(--sub);font-weight:700;margin:0 4px 8px}
+.menu-group{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.menu-row{display:flex;align-items:center;width:100%;padding:13px 14px;gap:10px;color:var(--tx);font-size:15px;border-bottom:1px solid var(--line);opacity:0;transform:translateX(16px);transition:opacity .35s ease,transform .35s ease,background .2s}
+.menu-row:last-child{border-bottom:none}
+.menu-row:hover{background:var(--cl)}
+.menu-row .chev{margin-left:auto;color:var(--sub);width:16px;height:16px}
+.menu-panel.show .menu-row{opacity:1;transform:translateX(0)}
+.menu-row.danger{color:var(--heart)}
+.menu-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--cd);transition:background .2s}
+.menu-btn:hover{background:var(--cl)}
+.menu-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

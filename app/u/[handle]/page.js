@@ -6,6 +6,7 @@ import { compressImage } from "../../../lib/compress";
 import { uploadToImageKit } from "../../../lib/imagekit-upload";
 import { getCached, setCached } from "../../../lib/pageCache";
 import ImageViewer from "../../ImageViewer";
+import ProfileMenu, { MenuButton } from "../../ProfileMenu";
 
 function timeLeft(createdAt) {
   const ms = 7 * 24 * 60 * 60 * 1000 - (Date.now() - new Date(createdAt).getTime());
@@ -53,6 +54,7 @@ export default function ProfilePage() {
   const [autoOpened, setAutoOpened] = useState(false);
   const router = useRouter();
   const supabase = createClient();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   async function load() {
     const { data: { session } } = await supabase.auth.getSession();
@@ -244,9 +246,14 @@ export default function ProfilePage() {
           <div style={{ fontWeight: 700, fontSize: 20 }}>{profile.name}</div>
           <div style={{ color: "var(--sub)" }}>@{profile.handle}</div>
         </div>
-        {isMe
-          ? <button className="btn ghost" style={{ width: "auto", padding: "8px 16px" }} onClick={() => setEditing(!editing)}>編集</button>
-          : <button className={following ? "btn ghost" : "btn"} style={{ width: "auto", padding: "8px 16px" }} onClick={toggleFollow}>{following ? "フォロー中" : "フォロー"}</button>}
+        {isMe ? (
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <MenuButton onClick={() => setMenuOpen(true)} />
+            <button className="btn ghost" style={{ width: "auto", padding: "8px 16px" }} onClick={() => setEditing(!editing)}>編集</button>
+          </div>
+        ) : (
+          <button className={following ? "btn ghost" : "btn"} style={{ width: "auto", padding: "8px 16px" }} onClick={toggleFollow}>{following ? "フォロー中" : "フォロー"}</button>
+        )}
       </div>
 
       {!editing && <p style={{ marginTop: 8 }}>{profile.bio}</p>}
@@ -269,13 +276,6 @@ export default function ProfilePage() {
           </div>
           <button className="btn" onClick={saveProfile} disabled={saving}>{saving ? "保存中…" : "保存する"}</button>
           <div className="err">{msg}</div>
-        </div>
-      )}
-
-      {isMe && (
-        <div style={{ display: "flex", gap: 10, margin: "14px 0" }}>
-          <button className="btn ghost" style={{ width: "auto", padding: "8px 16px" }} onClick={handleLogout}>ログアウト</button>
-          <button className="btn ghost" style={{ width: "auto", padding: "8px 16px", color: "var(--heart)" }} onClick={handleDelete}>退会</button>
         </div>
       )}
 
@@ -373,6 +373,8 @@ export default function ProfilePage() {
           onClose={() => setViewerId(null)}
         />
       )}
+
+      <ProfileMenu open={menuOpen} onClose={() => setMenuOpen(false)} isMe={isMe} />
     </div>
   );
 }

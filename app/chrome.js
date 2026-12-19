@@ -159,7 +159,7 @@ function PostForm({ onDone, onClose }) {
         </div>
       )}
       <div className="field">
-        <textarea rows={3} maxLength={140} placeholder="いまなにしてる？(画像だけでもOK)" value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
+        <textarea rows={3} maxLength={300} placeholder="いまなにしてる？(画像だけでもOK)" value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
       </div>
       <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} style={{ display: "none" }} />
       <div style={{ display: "flex", gap: 8 }}>
