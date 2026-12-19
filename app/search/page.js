@@ -19,7 +19,7 @@ export default function SearchPage() {
     const { data: f } = await supabase.from("follows").select("followee_id").eq("follower_id", user.id);
     setFollowing(new Set((f ?? []).map((x) => x.followee_id)));
 
-    let query = supabase.from("profiles").select("id, name, handle, avatar_path").neq("id", user.id);
+    let query = supabase.from("profiles").select("id, name, handle, avatar_path, avatar_url").neq("id", user.id);
     const term = q.trim().replace(/^@/, "");
     if (term) query = query.or(`name.ilike.%${term}%,handle.ilike.%${term}%`);
     const { data } = await query.limit(30);
@@ -55,8 +55,8 @@ export default function SearchPage() {
       {users.map((u) => (
         <div key={u.id} className="card" style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 10 }}>
           <div onClick={() => router.push(`/u/${u.handle}`)} style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, cursor: "pointer" }}>
-            {u.avatar_path
-              ? <img src={avatarUrl(u.avatar_path)} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover" }} />
+            {u.avatar_url
+              ? <img src={u.avatar_url} style={{ width: 44, height: 44, borderRadius: "50%", objectFit: "cover" }} />
               : <div style={{ width: 44, height: 44, borderRadius: "50%", background: "var(--cl)" }} />}
             <div>
               <div style={{ fontWeight: 700 }}>{u.name}</div>

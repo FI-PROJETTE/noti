@@ -1,10 +1,11 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "../lib/supabase-browser";
 import { compressImage } from "../lib/compress";
+import { uploadToImageKit } from "../lib/imagekit-upload";
 import { TERMS_TEXT, PRIVACY_TEXT } from "./legal-content";
-import Link from "next/link";
 
 let navReady = false;
 let navStyle = { left: 0, width: 0 };
@@ -131,14 +132,15 @@ function PostForm({ onDone, onClose }) {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { location.href = "/login"; return; }
-      let image_path = null;
+
+      let image_path = null, image_url = null;
       if (imgFile) {
         const blob = await compressImage(imgFile, 1000);
-        image_path = `${user.id}/${Date.now()}.jpg`;
-        const { error: upErr } = await supabase.storage.from("posts").upload(image_path, blob, { contentType: "image/jpeg" });
-        if (upErr) throw upErr;
+        const uploaded = await uploadToImageKit(blob, `${Date.now()}.jpg`, `/posts/${user.id}`);
+        image_path = uploaded.fileId;
+        image_url = uploaded.url;
       }
-      const { error } = await supabase.from("posts").insert({ user_id: user.id, body: body.trim(), image_path });
+      const { error } = await supabase.from("posts").insert({ user_id: user.id, body: body.trim(), image_path, image_url });
       if (error) throw error;
       onDone();
     } catch (err) {

@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { createClient } from "../../../lib/supabase-browser";
 import { compressImage } from "../../../lib/compress";
+import { uploadToImageKit } from "../../../lib/imagekit-upload";
 
 function timeLeft(createdAt) {
   const ms = 7 * 24 * 60 * 60 * 1000 - (Date.now() - new Date(createdAt).getTime());
@@ -57,7 +58,7 @@ export default function ProfilePage() {
 
     const { data: ps } = await supabase
       .from("posts")
-      .select("id, body, image_path, created_at, user_id, likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
+      .select("id, body, image_path, image_url, created_at, user_id, likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
       .eq("user_id", p.id)
       .order("created_at", { ascending: false });
     setPosts(ps ?? []);
@@ -77,21 +78,22 @@ export default function ProfilePage() {
   async function saveProfile() {
     setMsg(""); setSaving(true);
     try {
-      let avatar_path = profile.avatar_path, banner_path = profile.banner_path;
+      let avatar_path = profile.avatar_path, avatar_url = profile.avatar_url;
+      let banner_path = profile.banner_path, banner_url = profile.banner_url;
+
       if (avatarFile) {
         const blob = await compressImage(avatarFile, 300);
-        avatar_path = `${myId}/avatar-${Date.now()}.jpg`;
-        const { error } = await supabase.storage.from("avatars").upload(avatar_path, blob, { contentType: "image/jpeg" });
-        if (error) throw error;
+        const up = await uploadToImageKit(blob, `avatar-${Date.now()}.jpg`, `/avatars/${myId}`);
+        avatar_path = up.fileId; avatar_url = up.url;
       }
       if (bannerFile) {
         const blob = await compressImage(bannerFile, 900);
-        banner_path = `${myId}/banner-${Date.now()}.jpg`;
-        const { error } = await supabase.storage.from("banners").upload(banner_path, blob, { contentType: "image/jpeg" });
-        if (error) throw error;
+        const up = await uploadToImageKit(blob, `banner-${Date.now()}.jpg`, `/banners/${myId}`);
+        banner_path = up.fileId; banner_url = up.url;
       }
+
       const { error } = await supabase.from("profiles").update({
-        name: name.trim(), bio: bio.trim(), avatar_path, banner_path,
+        name: name.trim(), bio: bio.trim(), avatar_path, avatar_url, banner_path, banner_url,
       }).eq("id", myId);
       if (error) throw error;
       setEditing(false);
@@ -173,12 +175,12 @@ export default function ProfilePage() {
 
   return (
     <div style={{ maxWidth: 600, margin: "0 auto", padding: 16 }}>
-      {profile.banner_path
-        ? <img className="ban" src={imgUrl("banners", profile.banner_path)} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 22 }} />
+      {profile.banner_url
+        ? <img className="ban" src={profile.banner_url} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 22 }} />
         : <div className="ban" style={{ width: "100%", height: 150, background: "var(--cl)", borderRadius: 22 }} />}
 
-      {profile.avatar_path
-        ? <img className="pav" src={imgUrl("avatars", profile.avatar_path)} style={{ width: 92, height: 92, borderRadius: "50%", objectFit: "cover", border: "4px solid var(--bg)", marginTop: -46, marginLeft: 16 }} />
+      {profile.avatar_url
+        ? <img className="pav" src={profile.avatar_url} style={{ width: 92, height: 92, borderRadius: "50%", objectFit: "cover", border: "4px solid var(--bg)", marginTop: -46, marginLeft: 16 }} />
         : <div className="pav" style={{ width: 92, height: 92, borderRadius: "50%", background: "var(--cl)", border: "4px solid var(--bg)", marginTop: -46, marginLeft: 16 }} />}
 
       <div style={{ display: "flex", alignItems: "flex-start", marginTop: 8 }}>
@@ -228,7 +230,7 @@ export default function ProfilePage() {
           const opened = openComments.has(p.id);
           return (
             <div key={p.id} className="card" style={{ marginBottom: 14 }}>
-              {p.image_path && <img src={imgUrl("posts", p.image_path)} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, marginBottom: 6 }} />}
+              {p.image_url && <img src={p.image_url} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, marginBottom: 6 }} />}
               {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
               <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0" }}>{timeLeft(p.created_at)}</div>
               <div style={{ display: "flex", gap: 4, alignItems: "center" }}>

@@ -39,7 +39,7 @@ export default function Home() {
 
     const { data, error } = await supabase
       .from("posts")
-      .select("id, body, image_path, created_at, user_id, profiles!posts_user_id_fkey(name, handle, avatar_path), likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
+      .select("id, body, image_path, image_url, created_at, user_id, profiles!posts_user_id_fkey(name, handle, avatar_path, avatar_url), likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
       .in("user_id", ids)
       .order("created_at", { ascending: false });
 
@@ -120,15 +120,15 @@ export default function Home() {
         return (
           <div key={p.id} className="card" style={{ marginBottom: 14 }}>
             <div onClick={() => router.push(`/u/${p.profiles.handle}`)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-              {p.profiles.avatar_path
-                ? <img src={imgUrl("avatars", p.profiles.avatar_path)} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
+              {p.profiles.avatar_url
+                ? <img src={p.profiles.avatar_url} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
                 : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--cl)" }} />}
               <div>
                 <div style={{ fontWeight: 700 }}>{p.profiles.name}</div>
                 <div style={{ fontSize: 13, color: "var(--sub)" }}>@{p.profiles.handle}</div>
               </div>
             </div>
-            {p.image_path && <img src={imgUrl("posts", p.image_path)} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, margin: "10px 0 6px" }} />}
+            {p.image_url && <img src={p.image_url} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, margin: "10px 0 6px" }} />}
             {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
             <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0" }}>{timeLeft(p.created_at)}</div>
             <div style={{ display: "flex", gap: 4, alignItems: "center", position: "relative" }}>

@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase-browser";
 import { compressImage } from "../../lib/compress";
+import { uploadToImageKit } from "../../lib/imagekit-upload";
 
 const STEPS = ["name", "handle", "profile", "welcome"];
 
@@ -65,27 +66,25 @@ export default function Onboarding() {
     setLoading(true);
     setMsg("");
     try {
-      let avatar_path = null, banner_path = null;
+      let avatar_path = null, avatar_url = null, banner_path = null, banner_url = null;
 
       if (!skip && avatarFile) {
         const blob = await compressImage(avatarFile, 300);
-        const path = `${userId}/avatar.jpg`;
-        await supabase.storage.from("avatars").upload(path, blob, { upsert: true, contentType: "image/jpeg" });
-        avatar_path = path;
+        const up = await uploadToImageKit(blob, `avatar-${Date.now()}.jpg`, `/avatars/${userId}`);
+        avatar_path = up.fileId; avatar_url = up.url;
       }
       if (!skip && bannerFile) {
         const blob = await compressImage(bannerFile, 900);
-        const path = `${userId}/banner.jpg`;
-        await supabase.storage.from("banners").upload(path, blob, { upsert: true, contentType: "image/jpeg" });
-        banner_path = path;
+        const up = await uploadToImageKit(blob, `banner-${Date.now()}.jpg`, `/banners/${userId}`);
+        banner_path = up.fileId; banner_url = up.url;
       }
 
       const { error } = await supabase.from("profiles").update({
         name: name.trim(),
         handle,
         bio: skip ? "" : bio.trim(),
-        ...(avatar_path ? { avatar_path } : {}),
-        ...(banner_path ? { banner_path } : {}),
+        ...(avatar_path ? { avatar_path, avatar_url } : {}),
+        ...(banner_path ? { banner_path, banner_url } : {}),
       }).eq("id", userId);
 
       if (error) throw error;
