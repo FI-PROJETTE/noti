@@ -2,17 +2,19 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase-browser";
+import { getCached, setCached } from "../../lib/pageCache";
 
 export default function SearchPage() {
   const [userId, setUserId] = useState(null);
   const [q, setQ] = useState("");
-  const [users, setUsers] = useState([]);
+  const [users, setUsers] = useState(() => getCached("search:") ?? []);
   const [following, setFollowing] = useState(new Set());
   const router = useRouter();
   const supabase = createClient();
 
   async function load() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) { router.push("/login"); return; }
     setUserId(user.id);
 
@@ -23,10 +25,16 @@ export default function SearchPage() {
     const term = q.trim().replace(/^@/, "");
     if (term) query = query.or(`name.ilike.%${term}%,handle.ilike.%${term}%`);
     const { data } = await query.limit(30);
+    setCached(`search:${term}`, data ?? []);
     setUsers(data ?? []);
   }
 
-  useEffect(() => { load(); }, [q]);
+  useEffect(() => {
+    const term = q.trim().replace(/^@/, "");
+    const cached = getCached(`search:${term}`);
+    if (cached !== undefined) setUsers(cached);
+    load();
+  }, [q]);
 
   async function toggleFollow(id) {
     if (following.has(id)) {
@@ -35,11 +43,6 @@ export default function SearchPage() {
       await supabase.from("follows").insert({ follower_id: userId, followee_id: id });
     }
     load();
-  }
-
-  function avatarUrl(path) {
-    if (!path) return null;
-    return supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
   }
 
   return (

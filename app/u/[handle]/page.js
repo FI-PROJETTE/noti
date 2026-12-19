@@ -1,15 +1,21 @@
 "use client";
 import { useState, useEffect } from "react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import { createClient } from "../../../lib/supabase-browser";
 import { compressImage } from "../../../lib/compress";
 import { uploadToImageKit } from "../../../lib/imagekit-upload";
+import { getCached, setCached } from "../../../lib/pageCache";
+import ImageViewer from "../../ImageViewer";
 
 function timeLeft(createdAt) {
   const ms = 7 * 24 * 60 * 60 * 1000 - (Date.now() - new Date(createdAt).getTime());
   const h = Math.ceil(ms / 3600000);
   if (h <= 0) return "まもなく消えます";
   return h >= 24 ? `あと${Math.ceil(h / 24)}日で消えます` : `あと${h}時間で消えます`;
+}
+function postedAt(createdAt) {
+  const d = new Date(createdAt);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 const HeartIcon = () => (
@@ -21,12 +27,16 @@ const ChatIcon = () => (
 const FlagIcon = () => (
   <svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2 4 2 4H5" /></svg>
 );
+const TrashIcon = () => (
+  <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+);
 
 export default function ProfilePage() {
   const { handle } = useParams();
+  const searchParams = useSearchParams();
   const [myId, setMyId] = useState(null);
-  const [profile, setProfile] = useState(null);
-  const [posts, setPosts] = useState([]);
+  const [profile, setProfile] = useState(() => getCached(`profile:${handle}`)?.profile ?? null);
+  const [posts, setPosts] = useState(() => getCached(`profile:${handle}`)?.posts ?? []);
   const [following, setFollowing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
@@ -38,11 +48,15 @@ export default function ProfilePage() {
   const [openComments, setOpenComments] = useState(new Set());
   const [drafts, setDrafts] = useState({});
   const [popId, setPopId] = useState(null);
+  const [viewerId, setViewerId] = useState(null);
+  const [originRect, setOriginRect] = useState(null);
+  const [autoOpened, setAutoOpened] = useState(false);
   const router = useRouter();
   const supabase = createClient();
 
   async function load() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) { router.push("/login"); return; }
     setMyId(user.id);
 
@@ -61,18 +75,33 @@ export default function ProfilePage() {
       .select("id, body, image_path, image_url, created_at, user_id, likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
       .eq("user_id", p.id)
       .order("created_at", { ascending: false });
+    setCached(`profile:${handle}`, { profile: p, posts: ps ?? [] });
     setPosts(ps ?? []);
   }
 
   useEffect(() => { load(); }, [handle]);
 
-  async function toggleFollow() {
-    if (following) {
-      await supabase.from("follows").delete().eq("follower_id", myId).eq("followee_id", profile.id);
-    } else {
-      await supabase.from("follows").insert({ follower_id: myId, followee_id: profile.id });
+  useEffect(() => {
+    if (autoOpened || posts.length === 0) return;
+    const wantId = searchParams.get("post");
+    if (wantId && posts.some((p) => p.id === wantId)) {
+      setViewerId(wantId);
+      setAutoOpened(true);
     }
-    setFollowing(!following);
+  }, [posts, searchParams, autoOpened]);
+
+  async function toggleFollow() {
+    const wasFollowing = following;
+    setFollowing(!wasFollowing);
+
+    const { error } = wasFollowing
+      ? await supabase.from("follows").delete().eq("follower_id", myId).eq("followee_id", profile.id)
+      : await supabase.from("follows").insert({ follower_id: myId, followee_id: profile.id });
+
+    if (error) {
+      setFollowing(wasFollowing);
+      alert("通信に失敗しました。もう一度お試しください。");
+    }
   }
 
   async function saveProfile() {
@@ -107,22 +136,36 @@ export default function ProfilePage() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.href = "/login";
   }
 
   async function handleDelete() {
     if (!confirm("退会すると、投稿・コメント・いいねがすべて削除されます。この操作は取り消せません。本当に退会しますか？")) return;
     const { data: { session } } = await supabase.auth.getSession();
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,
-      { method: "POST", headers: { Authorization: `Bearer ${session.access_token}` } }
-    );
-    if (res.ok) {
-      await supabase.auth.signOut();
-      router.push("/login");
-    } else {
-      alert("退会処理に失敗しました。時間をおいて、もう一度お試しください。");
+    try {
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/delete-account`,
+        { method: "POST", headers: { Authorization: `Bearer ${session.access_token}` } }
+      );
+      if (!res.ok) {
+        console.error("delete-account failed:", await res.text());
+        alert("退会処理に失敗しました。時間をおいて、もう一度お試しください。");
+        return;
+      }
+    } catch (e) {
+      console.error(e);
+      alert("通信に失敗しました。もう一度お試しください。");
+      return;
     }
+    await supabase.auth.signOut();
+    window.location.href = "/login";
+  }
+
+  async function deletePost(postId) {
+    if (!confirm("この投稿を削除しますか？この操作は取り消せません。")) return;
+    await supabase.from("posts").delete().eq("id", postId);
+    setViewerId((v) => (v === postId ? null : v));
+    load();
   }
 
   function toggleComments(id) {
@@ -130,11 +173,8 @@ export default function ProfilePage() {
     next.has(id) ? next.delete(id) : next.add(id);
     setOpenComments(next);
   }
-  async function sendComment(postId) {
-    const text = (drafts[postId] ?? "").trim();
-    if (!text) return;
+  async function sendComment(postId, text) {
     await supabase.from("comments").insert({ post_id: postId, user_id: myId, body: text });
-    setDrafts({ ...drafts, [postId]: "" });
     load();
   }
   async function deleteComment(commentId) {
@@ -143,13 +183,33 @@ export default function ProfilePage() {
   }
   async function toggleLike(post) {
     const liked = post.likes.some((l) => l.user_id === myId);
-    if (liked) {
-      await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", myId);
-    } else {
-      await supabase.from("likes").insert({ post_id: post.id, user_id: myId });
-      setPopId(post.id);
+
+    setPosts((prev) => prev.map((p) => {
+      if (p.id !== post.id) return p;
+      return {
+        ...p,
+        likes: liked
+          ? p.likes.filter((l) => l.user_id !== myId)
+          : [...p.likes, { user_id: myId }],
+      };
+    }));
+    if (!liked) setPopId(post.id);
+
+    const { error } = liked
+      ? await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", myId)
+      : await supabase.from("likes").insert({ post_id: post.id, user_id: myId });
+
+    if (error) {
+      setPosts((prev) => prev.map((p) => {
+        if (p.id !== post.id) return p;
+        return {
+          ...p,
+          likes: liked
+            ? [...p.likes, { user_id: myId }]
+            : p.likes.filter((l) => l.user_id !== myId),
+        };
+      }));
     }
-    load();
   }
   async function reportPost(post) {
     if (!confirm("この投稿を通報しますか？\n管理者にメールで通知されます。")) return;
@@ -163,15 +223,11 @@ export default function ProfilePage() {
     alert("通報を受け付けました。");
   }
 
-  function imgUrl(bucket, path) {
-    if (!path) return null;
-    return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-  }
-
   if (profile === null) return <div className="wrap">読み込み中…</div>;
   if (profile === false) return <div className="wrap">このユーザーは見つかりませんでした。</div>;
 
   const isMe = profile.id === myId;
+  const viewerPost = viewerId ? posts.find((p) => p.id === viewerId) : null;
 
   return (
     <div style={{ maxWidth: 600, margin: "0 auto", padding: 16 }}>
@@ -230,9 +286,23 @@ export default function ProfilePage() {
           const opened = openComments.has(p.id);
           return (
             <div key={p.id} className="card" style={{ marginBottom: 14 }}>
-              {p.image_url && <img src={p.image_url} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, marginBottom: 6 }} />}
+              {p.image_url && (
+                <img
+                  src={p.image_url}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setOriginRect({ top: r.top, left: r.left, width: r.width, height: r.height, borderRadius: 14 });
+                    setViewerId(p.id);
+                  }}
+                  style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, marginBottom: 6, cursor: "zoom-in" }}
+                />
+              )}
               {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
-              <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0" }}>{timeLeft(p.created_at)}</div>
+              <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0", display: "flex", gap: 8 }}>
+                <span>{postedAt(p.created_at)}</span>
+                <span>・</span>
+                <span>{timeLeft(p.created_at)}</span>
+              </div>
               <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
                 <button
                   className={`ab${liked ? " on" : ""}${popId === p.id && liked ? " pop" : ""}`}
@@ -244,7 +314,11 @@ export default function ProfilePage() {
                   <ChatIcon /> {p.comments.length}
                 </button>
                 <span style={{ flex: 1 }} />
-                {!isMe && (
+                {isMe ? (
+                  <button className="ab" onClick={() => deletePost(p.id)}>
+                    <TrashIcon />
+                  </button>
+                ) : (
                   <button className="ab" onClick={() => reportPost(p)}>
                     <FlagIcon />
                   </button>
@@ -273,9 +347,9 @@ export default function ProfilePage() {
                       placeholder="コメントを書く"
                       value={drafts[p.id] ?? ""}
                       onChange={(e) => setDrafts({ ...drafts, [p.id]: e.target.value })}
-                      onKeyDown={(e) => { if (e.key === "Enter") sendComment(p.id); }}
+                      onKeyDown={(e) => { if (e.key === "Enter") { sendComment(p.id, drafts[p.id] ?? ""); setDrafts({ ...drafts, [p.id]: "" }); } }}
                     />
-                    <button className="btn" onClick={() => sendComment(p.id)}>送る</button>
+                    <button className="btn" onClick={() => { sendComment(p.id, drafts[p.id] ?? ""); setDrafts({ ...drafts, [p.id]: "" }); }}>送る</button>
                   </div>
                 </div>
               )}
@@ -283,6 +357,22 @@ export default function ProfilePage() {
           );
         })}
       </div>
+
+      {viewerPost && (
+        <ImageViewer
+          post={viewerPost}
+          originRect={originRect}
+          authorHandle={profile.handle}
+          isOwn={viewerPost.user_id === myId}
+          isFollowing={following}
+          currentUserId={myId}
+          onToggleFollow={toggleFollow}
+          onToggleLike={() => toggleLike(viewerPost)}
+          onSendComment={(text) => sendComment(viewerPost.id, text)}
+          onDeleteComment={deleteComment}
+          onClose={() => setViewerId(null)}
+        />
+      )}
     </div>
   );
 }

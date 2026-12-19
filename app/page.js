@@ -2,12 +2,18 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-browser";
+import { getCached, setCached } from "../lib/pageCache";
+import ImageViewer from "./ImageViewer";
 
 function timeLeft(createdAt) {
   const ms = 7 * 24 * 60 * 60 * 1000 - (Date.now() - new Date(createdAt).getTime());
   const h = Math.ceil(ms / 3600000);
   if (h <= 0) return "まもなく消えます";
   return h >= 24 ? `あと${Math.ceil(h / 24)}日で消えます` : `あと${h}時間で消えます`;
+}
+function postedAt(createdAt) {
+  const d = new Date(createdAt);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 const HeartIcon = () => (
@@ -20,22 +26,30 @@ const FlagIcon = () => (
   <svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h13l-2 4 2 4H5" /></svg>
 );
 
+const CACHE_KEY = "home-posts";
+
 export default function Home() {
   const [userId, setUserId] = useState(null);
-  const [posts, setPosts] = useState(null);
+  const [posts, setPosts] = useState(() => getCached(CACHE_KEY) ?? null);
+  const [followingIds, setFollowingIds] = useState(new Set());
   const [openComments, setOpenComments] = useState(new Set());
   const [drafts, setDrafts] = useState({});
   const [popId, setPopId] = useState(null);
+  const [viewerId, setViewerId] = useState(null);
+  const [originRect, setOriginRect] = useState(null);
   const router = useRouter();
   const supabase = createClient();
 
   async function load() {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { session } } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) { router.push("/login"); return; }
     setUserId(user.id);
 
     const { data: follows } = await supabase.from("follows").select("followee_id").eq("follower_id", user.id);
-    const ids = [user.id, ...(follows ?? []).map((f) => f.followee_id)];
+    const fIds = (follows ?? []).map((f) => f.followee_id);
+    setFollowingIds(new Set(fIds));
+    const ids = [user.id, ...fIds];
 
     const { data, error } = await supabase
       .from("posts")
@@ -43,7 +57,8 @@ export default function Home() {
       .in("user_id", ids)
       .order("created_at", { ascending: false });
 
-    if (error) { console.error(error); setPosts([]); return; }
+    if (error) { console.error(error); if (getCached(CACHE_KEY) === undefined) setPosts([]); return; }
+    setCached(CACHE_KEY, data);
     setPosts(data);
   }
 
@@ -51,34 +66,75 @@ export default function Home() {
 
   async function toggleLike(post) {
     const liked = post.likes.some((l) => l.user_id === userId);
-    if (liked) {
-      await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", userId);
-    } else {
-      await supabase.from("likes").insert({ post_id: post.id, user_id: userId });
-      setPopId(post.id);
+
+    // 先に画面を更新(楽観的更新)
+    setPosts((prev) => prev.map((p) => {
+      if (p.id !== post.id) return p;
+      return {
+        ...p,
+        likes: liked
+          ? p.likes.filter((l) => l.user_id !== userId)
+          : [...p.likes, { user_id: userId }],
+      };
+    }));
+    if (!liked) setPopId(post.id);
+
+    // 裏側で通信
+    const { error } = liked
+      ? await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", userId)
+      : await supabase.from("likes").insert({ post_id: post.id, user_id: userId });
+
+    // 失敗したら、元に戻す
+    if (error) {
+      setPosts((prev) => prev.map((p) => {
+        if (p.id !== post.id) return p;
+        return {
+          ...p,
+          likes: liked
+            ? [...p.likes, { user_id: userId }]
+            : p.likes.filter((l) => l.user_id !== userId),
+        };
+      }));
     }
-    load();
   }
 
+  async function toggleFollowAuthor(authorId) {
+    const wasFollowing = followingIds.has(authorId);
+
+    setFollowingIds((prev) => {
+      const next = new Set(prev);
+      wasFollowing ? next.delete(authorId) : next.add(authorId);
+      return next;
+    });
+
+    const { error } = wasFollowing
+      ? await supabase.from("follows").delete().eq("follower_id", userId).eq("followee_id", authorId)
+      : await supabase.from("follows").insert({ follower_id: userId, followee_id: authorId });
+
+    if (error) {
+      setFollowingIds((prev) => {
+        const next = new Set(prev);
+        wasFollowing ? next.add(authorId) : next.delete(authorId);
+        return next;
+      });
+      alert("通信に失敗しました。もう一度お試しください。");
+    } else {
+      load(); // タイムラインに、新しくフォローした人の投稿を反映させる
+    }
+  }
   function toggleComments(id) {
     const next = new Set(openComments);
     next.has(id) ? next.delete(id) : next.add(id);
     setOpenComments(next);
   }
-
-  async function sendComment(postId) {
-    const text = (drafts[postId] ?? "").trim();
-    if (!text) return;
+  async function sendComment(postId, text) {
     await supabase.from("comments").insert({ post_id: postId, user_id: userId, body: text });
-    setDrafts({ ...drafts, [postId]: "" });
     load();
   }
-
   async function deleteComment(commentId) {
     await supabase.from("comments").delete().eq("id", commentId);
     load();
   }
-
   async function reportPost(post) {
     if (!confirm("この投稿を通報しますか？\n管理者にメールで通知されます。")) return;
     const { error } = await supabase.from("reports").insert({ post_id: post.id, reporter_id: userId });
@@ -91,12 +147,9 @@ export default function Home() {
     alert("通報を受け付けました。");
   }
 
-  function imgUrl(bucket, path) {
-    if (!path) return null;
-    return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-  }
-
   if (posts === null) return <div className="wrap">読み込み中…</div>;
+
+  const viewerPost = viewerId ? posts.find((p) => p.id === viewerId) : null;
 
   return (
     <div>
@@ -107,95 +160,110 @@ export default function Home() {
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px" }}>
 
-      {posts.length === 0 && (
-        <div className="card" style={{ textAlign: "center", color: "var(--sub)" }}>
-          まだ表示できる投稿がありません。フォローすると、ここに表示されます。
-        </div>
-      )}
+        {posts.length === 0 && (
+          <div className="card" style={{ textAlign: "center", color: "var(--sub)" }}>
+            まだ表示できる投稿がありません。フォローすると、ここに表示されます。
+          </div>
+        )}
 
-      {posts.map((p) => {
-        const liked = p.likes.some((l) => l.user_id === userId);
-        const isMine = p.user_id === userId;
-        const opened = openComments.has(p.id);
-        return (
-          <div key={p.id} className="card" style={{ marginBottom: 14 }}>
-            <div onClick={() => router.push(`/u/${p.profiles.handle}`)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-              {p.profiles.avatar_url
-                ? <img src={p.profiles.avatar_url} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
-                : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--cl)" }} />}
-              <div>
-                <div style={{ fontWeight: 700 }}>{p.profiles.name}</div>
-                <div style={{ fontSize: 13, color: "var(--sub)" }}>@{p.profiles.handle}</div>
-              </div>
-            </div>
-            {p.image_url && <img src={p.image_url} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, margin: "10px 0 6px" }} />}
-            {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
-            <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0" }}>{timeLeft(p.created_at)}</div>
-            <div style={{ display: "flex", gap: 4, alignItems: "center", position: "relative" }}>
-              <button
-                className={`ab${liked ? " on" : ""}${popId === p.id && liked ? " pop" : ""}`}
-                onClick={(e) => { toggleLike(p); if (!liked) { burst(e.currentTarget); } }}
-              >
-                <HeartIcon /> {p.likes.length}
-              </button>
-              <button className="ab" onClick={() => toggleComments(p.id)}>
-                <ChatIcon /> {p.comments.length}
-              </button>
-              <span style={{ flex: 1 }} />
-              {!isMine && (
-                <button className="ab" onClick={() => reportPost(p)}>
-                  <FlagIcon />
-                </button>
-              )}
-            </div>
-
-            {opened && (
-              <div style={{ background: "var(--cl)", borderRadius: 16, padding: 10, marginTop: 8 }}>
-                {p.comments.length === 0 && <div style={{ color: "var(--sub)", fontSize: 13, padding: 4 }}>まだコメントはありません</div>}
-                {p.comments.map((c) => {
-                  const canDelete = c.user_id === userId || isMine;
-                  return (
-                    <div key={c.id} style={{ display: "flex", gap: 8, padding: "6px 0", fontSize: 14 }}>
-                      <div style={{ flex: 1 }}>
-                        <b style={{ fontSize: 13 }}>{c.profiles?.name}</b>{" "}
-                        <small style={{ color: "var(--sub)" }}>@{c.profiles?.handle}</small>
-                        <div>{c.body}</div>
-                      </div>
-                      {canDelete && <button onClick={() => deleteComment(c.id)} style={{ fontSize: 12, color: "var(--sub)" }}>削除</button>}
-                    </div>
-                  );
-                })}
-                <div className="c-row">
-                  <input
-                    maxLength={80}
-                    placeholder="コメントを書く"
-                    value={drafts[p.id] ?? ""}
-                    onChange={(e) => setDrafts({ ...drafts, [p.id]: e.target.value })}
-                    onKeyDown={(e) => { if (e.key === "Enter") sendComment(p.id); }}
-                  />
-                  <button className="btn" onClick={() => sendComment(p.id)}>送る</button>
+        {posts.map((p) => {
+          const liked = p.likes.some((l) => l.user_id === userId);
+          const isMine = p.user_id === userId;
+          const opened = openComments.has(p.id);
+          return (
+            <div key={p.id} className="card" style={{ marginBottom: 14 }}>
+              <div onClick={() => router.push(`/u/${p.profiles.handle}`)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                {p.profiles.avatar_url
+                  ? <img src={p.profiles.avatar_url} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
+                  : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--cl)" }} />}
+                <div>
+                  <div style={{ fontWeight: 700 }}>{p.profiles.name}</div>
+                  <div style={{ fontSize: 13, color: "var(--sub)" }}>@{p.profiles.handle}</div>
                 </div>
               </div>
-            )}
-          </div>
-        );
-      })}
+              {p.image_url && (
+                <img
+                  src={p.image_url}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setOriginRect({ top: r.top, left: r.left, width: r.width, height: r.height, borderRadius: 14 });
+                    setViewerId(p.id);
+                  }}
+                  style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, margin: "10px 0 6px", cursor: "zoom-in" }}
+                />
+              )}
+              {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
+              <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0", display: "flex", gap: 8 }}>
+                <span>{postedAt(p.created_at)}</span>
+                <span>・</span>
+                <span>{timeLeft(p.created_at)}</span>
+              </div>
+              <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                <button
+                  className={`ab${liked ? " on" : ""}${popId === p.id && liked ? " pop" : ""}`}
+                  onClick={() => toggleLike(p)}
+                >
+                  <HeartIcon /> {p.likes.length}
+                </button>
+                <button className="ab" onClick={() => toggleComments(p.id)}>
+                  <ChatIcon /> {p.comments.length}
+                </button>
+                <span style={{ flex: 1 }} />
+                {!isMine && (
+                  <button className="ab" onClick={() => reportPost(p)}>
+                    <FlagIcon />
+                  </button>
+                )}
+              </div>
+
+              {opened && (
+                <div style={{ background: "var(--cl)", borderRadius: 16, padding: 10, marginTop: 8 }}>
+                  {p.comments.length === 0 && <div style={{ color: "var(--sub)", fontSize: 13, padding: 4 }}>まだコメントはありません</div>}
+                  {p.comments.map((c) => {
+                    const canDelete = c.user_id === userId || isMine;
+                    return (
+                      <div key={c.id} style={{ display: "flex", gap: 8, padding: "6px 0", fontSize: 14 }}>
+                        <div style={{ flex: 1 }}>
+                          <b style={{ fontSize: 13 }}>{c.profiles?.name}</b>{" "}
+                          <small style={{ color: "var(--sub)" }}>@{c.profiles?.handle}</small>
+                          <div>{c.body}</div>
+                        </div>
+                        {canDelete && <button onClick={() => deleteComment(c.id)} style={{ fontSize: 12, color: "var(--sub)" }}>削除</button>}
+                      </div>
+                    );
+                  })}
+                  <div className="c-row">
+                    <input
+                      maxLength={80}
+                      placeholder="コメントを書く"
+                      value={drafts[p.id] ?? ""}
+                      onChange={(e) => setDrafts({ ...drafts, [p.id]: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter") { sendComment(p.id, drafts[p.id] ?? ""); setDrafts({ ...drafts, [p.id]: "" }); } }}
+                    />
+                    <button className="btn" onClick={() => { sendComment(p.id, drafts[p.id] ?? ""); setDrafts({ ...drafts, [p.id]: "" }); }}>送る</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
+
+      {viewerPost && (
+        <ImageViewer
+          post={viewerPost}
+          originRect={originRect}
+          authorHandle={viewerPost.profiles.handle}
+          isOwn={viewerPost.user_id === userId}
+          isFollowing={followingIds.has(viewerPost.user_id)}
+          currentUserId={userId}
+          onToggleFollow={() => toggleFollowAuthor(viewerPost.user_id)}
+          onToggleLike={() => toggleLike(viewerPost)}
+          onSendComment={(text) => sendComment(viewerPost.id, text)}
+          onDeleteComment={deleteComment}
+          onClose={() => setViewerId(null)}
+        />
+      )}
     </div>
   );
-}
-
-function burst(el) {
-  const rect = el.getBoundingClientRect();
-  for (let i = 0; i < 8; i++) {
-    const s = document.createElement("div");
-    s.className = "sp";
-    const angle = (i / 8) * Math.PI * 2;
-    s.style.left = `${rect.left + 14}px`;
-    s.style.top = `${rect.top + rect.height / 2}px`;
-    s.style.setProperty("--x", `${Math.cos(angle) * 28}px`);
-    s.style.setProperty("--y", `${Math.sin(angle) * 28}px`);
-    document.body.appendChild(s);
-    setTimeout(() => s.remove(), 650);
-  }
 }

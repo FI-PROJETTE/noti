@@ -64,3 +64,21 @@ nav a .nav-label{white-space:nowrap}
   nav a{padding:10px !important;justify-content:center}
   nav a .nav-label{display:none}
 }
+
+.viewer-ov{position:fixed;inset:0;z-index:60;background:rgba(10,18,20,0);display:flex;align-items:center;justify-content:center;transition:background .32s ease}
+.viewer-ov.show{background:rgba(10,18,20,.92)}
+.viewer-img{position:fixed;object-fit:cover;border-radius:14px;transition:all .36s cubic-bezier(.2,.9,.25,1);will-change:transform,top,left,width,height,border-radius}
+.viewer-close{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:63;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;color:#fff;transition:background .2s}
+.viewer-close:hover{background:rgba(255,255,255,.3)}
+.viewer-close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.island{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:62;display:flex;gap:4px;align-items:center;background:rgba(255,255,255,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.5);border-radius:99px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:islandIn .35s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes islandIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
+.island button{display:flex;align-items:center;gap:6px;padding:9px 14px;border-radius:99px;color:var(--cd);font-size:14px;transition:background .2s,transform .15s}
+.island button:hover{background:var(--cl)}
+.island button:active{transform:scale(.9)}
+.island svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.island button.on{color:var(--heart)}
+.island button.on svg{fill:var(--heart);stroke:var(--heart)}
+.follow-pill{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;z-index:62;padding:11px 20px;border-radius:99px;font-size:14px;font-weight:700;background:var(--c);color:#fff;box-shadow:0 10px 24px rgba(0,0,0,.35);transition:transform .15s,background .2s;animation:islandIn .35s cubic-bezier(.2,1.2,.4,1) both}
+.follow-pill:active{transform:scale(.94)}
+.follow-pill.active{background:rgba(255,255,255,.92);color:var(--cd)}
