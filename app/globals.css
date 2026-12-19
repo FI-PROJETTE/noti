@@ -20,7 +20,7 @@ input:focus,textarea:focus{border-color:var(--c);box-shadow:0 0 0 4px rgba(114,1
 .err{color:var(--heart);font-size:13px;margin-top:10px;min-height:18px}
 .sub{color:var(--sub);font-size:14px;text-align:center;margin-top:16px}
 .sub button{color:var(--cd);font-weight:700;text-decoration:underline}
-.ov{position:fixed;inset:0;z-index:50;background:rgba(30,45,48,.45);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s both}
+.ov{position:fixed;inset:0;z-index:70;background:rgba(30,45,48,.45);display:flex;align-items:flex-end;justify-content:center;animation:fade .25s both}
 @keyframes fade{from{opacity:0}}
 .sheet{background:var(--bg);width:100%;max-width:600px;max-height:85vh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 20px 28px;animation:up .35s cubic-bezier(.2,1.1,.4,1) both}
 @keyframes up{from{transform:translateY(100%)}}
@@ -67,7 +67,11 @@ nav a .nav-label{white-space:nowrap}
 
 .viewer-ov{position:fixed;inset:0;z-index:60;background:rgba(10,18,20,0);display:flex;align-items:center;justify-content:center;transition:background .32s ease}
 .viewer-ov.show{background:rgba(10,18,20,.92)}
-.viewer-img{position:fixed;object-fit:cover;border-radius:14px;transition:all .36s cubic-bezier(.2,.9,.25,1);will-change:transform,top,left,width,height,border-radius}
+.viewer-img{position:fixed;border-radius:14px;transition:all .36s cubic-bezier(.2,.9,.25,1);will-change:transform,top,left,width,height,border-radius}
+.viewer-author{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:14px;z-index:63;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:99px;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;cursor:pointer;transition:background .2s}
+.viewer-author:hover{background:rgba(255,255,255,.28)}
+.viewer-author img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
+.viewer-author span{font-size:14px;font-weight:700}
 .viewer-close{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));right:14px;z-index:63;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:grid;place-items:center;color:#fff;transition:background .2s}
 .viewer-close:hover{background:rgba(255,255,255,.3)}
 .viewer-close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 const HeartIcon = () => (
   <svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z" /></svg>
@@ -15,35 +16,41 @@ const CloseIcon = () => (
 );
 
 export default function ImageViewer({
-  post, authorHandle, isOwn, isFollowing, currentUserId, originRect,
-  onToggleFollow, onToggleLike, onSendComment, onDeleteComment, onClose,
+  post, authorHandle, authorName, authorAvatarUrl, isOwn, currentUserId, originRect,
+  onToggleLike, onSendComment, onDeleteComment, onClose,
 }) {
   const [showComments, setShowComments] = useState(false);
   const [draft, setDraft] = useState("");
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [rect, setRect] = useState(originRect);
-  const imgRef = useRef();
+  const [rect, setRect] = useState(originRect ?? { top: 0, left: 0, width: 0, height: 0, borderRadius: 14 });
+  const router = useRouter();
 
   useEffect(() => {
-    const full = () => ({
-      top: 0, left: 0, width: window.innerWidth, height: window.innerHeight, borderRadius: 0,
-    });
-    const id = requestAnimationFrame(() => {
-      setRect(full());
-      setOpen(true);
-    });
-    return () => cancelAnimationFrame(id);
+    const full = { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight, borderRadius: 0 };
+    if (originRect) {
+      const id = requestAnimationFrame(() => { setRect(full); setOpen(true); });
+      return () => cancelAnimationFrame(id);
+    }
+    setRect(full);
+    setOpen(true);
   }, []);
 
   function handleClose() {
     setClosing(true);
-    setRect(originRect);
+    if (originRect) {
+      setRect(originRect);
+    } else {
+      const w = window.innerWidth, h = window.innerHeight;
+      setRect({ top: h * 0.3, left: w * 0.3, width: w * 0.4, height: h * 0.4, borderRadius: 16 });
+    }
     setTimeout(onClose, 360);
   }
 
   if (!post) return null;
   const liked = post.likes.some((l) => l.user_id === currentUserId);
+  const isFullRect = rect.top === 0 && rect.left === 0 && rect.borderRadius === 0;
+  const showChrome = open && !closing;
 
   async function share() {
     const url = `${location.origin}/u/${authorHandle}?post=${post.id}`;
@@ -62,19 +69,22 @@ export default function ImageViewer({
     setDraft("");
   }
 
-  const showChrome = open && !closing;
+  function goToAuthor() {
+    router.push(`/u/${authorHandle}`);
+  }
 
   return (
     <>
       <div className={`viewer-ov${showChrome ? " show" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
         <img
-          ref={imgRef}
           className="viewer-img"
           src={post.image_url}
           alt=""
           style={{
             top: rect.top, left: rect.left, width: rect.width, height: rect.height,
             borderRadius: rect.borderRadius,
+            objectFit: isFullRect ? "contain" : "cover",
+            background: isFullRect ? "#000" : "transparent",
           }}
         />
       </div>
@@ -82,6 +92,13 @@ export default function ImageViewer({
       {showChrome && (
         <>
           <button className="viewer-close" onClick={handleClose} aria-label="閉じる"><CloseIcon /></button>
+
+          <div className="viewer-author" onClick={goToAuthor}>
+            {authorAvatarUrl
+              ? <img src={authorAvatarUrl} alt="" />
+              : <div style={{ width: 30, height: 30, borderRadius: "50%", background: "rgba(255,255,255,.3)" }} />}
+            <span>{authorName}</span>
+          </div>
 
           <div className="island">
             <button className={liked ? "on" : ""} onClick={onToggleLike}>
@@ -94,12 +111,6 @@ export default function ImageViewer({
               <ShareIcon />
             </button>
           </div>
-
-          {!isOwn && (
-            <button className={`follow-pill${isFollowing ? " active" : ""}`} onClick={onToggleFollow}>
-              {isFollowing ? "フォロー中" : "フォロー"}
-            </button>
-          )}
         </>
       )}
 

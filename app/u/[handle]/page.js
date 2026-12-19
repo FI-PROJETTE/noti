@@ -363,10 +363,10 @@ export default function ProfilePage() {
           post={viewerPost}
           originRect={originRect}
           authorHandle={profile.handle}
+          authorName={profile.name}
+          authorAvatarUrl={profile.avatar_url}
           isOwn={viewerPost.user_id === myId}
-          isFollowing={following}
           currentUserId={myId}
-          onToggleFollow={toggleFollow}
           onToggleLike={() => toggleLike(viewerPost)}
           onSendComment={(text) => sendComment(viewerPost.id, text)}
           onDeleteComment={deleteComment}

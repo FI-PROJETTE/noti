@@ -254,10 +254,10 @@ export default function Home() {
           post={viewerPost}
           originRect={originRect}
           authorHandle={viewerPost.profiles.handle}
+          authorName={viewerPost.profiles.name}
+          authorAvatarUrl={viewerPost.profiles.avatar_url}
           isOwn={viewerPost.user_id === userId}
-          isFollowing={followingIds.has(viewerPost.user_id)}
           currentUserId={userId}
-          onToggleFollow={() => toggleFollowAuthor(viewerPost.user_id)}
           onToggleLike={() => toggleLike(viewerPost)}
           onSendComment={(text) => sendComment(viewerPost.id, text)}
           onDeleteComment={deleteComment}
