@@ -6,8 +6,17 @@ const BackIcon = () => (
   <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></svg>
 );
 
+function rectFromOrigin(origin) {
+  const w = window.innerWidth, h = window.innerHeight;
+  const scaleX = origin.width / w;
+  const scaleY = origin.height / h;
+  const dx = origin.left + origin.width / 2 - w / 2;
+  const dy = origin.top + origin.height / 2 - h / 2;
+  return { transform: `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`, opacity: 0.4 };
+}
+
 export default function MorphPage({ children, bg }) {
-  const [style, setStyle] = useState({ transform: "none", opacity: 1 });
+  const [style, setStyle] = useState({ transform: "none", opacity: 1, transition: "none" });
   const originRef = useRef(null);
   const router = useRouter();
 
@@ -17,7 +26,7 @@ export default function MorphPage({ children, bg }) {
       const raw = sessionStorage.getItem("menuOrigin");
       if (raw) {
         const o = JSON.parse(raw);
-        if (Date.now() - o.ts < 1500) origin = o;
+        if (Date.now() - o.ts < 2000) origin = o;
       }
     } catch {}
     sessionStorage.removeItem("menuOrigin");
@@ -25,16 +34,11 @@ export default function MorphPage({ children, bg }) {
     if (!origin) return;
     originRef.current = origin;
 
-    const w = window.innerWidth, h = window.innerHeight;
-    const scaleX = origin.width / w;
-    const scaleY = origin.height / h;
-    const dx = origin.left + origin.width / 2 - w / 2;
-    const dy = origin.top + origin.height / 2 - h / 2;
+    setStyle({ ...rectFromOrigin(origin), transition: "none" });
 
-    setStyle({ transform: `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`, opacity: 0.5 });
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        setStyle({ transform: "translate(0px, 0px) scale(1, 1)", opacity: 1 });
+        setStyle({ transform: "translate(0px, 0px) scale(1, 1)", opacity: 1, transition: "transform .55s cubic-bezier(.25,1,.3,1), opacity .55s ease" });
       });
     });
   }, []);
@@ -42,13 +46,8 @@ export default function MorphPage({ children, bg }) {
   function close() {
     const origin = originRef.current;
     if (origin) {
-      const w = window.innerWidth, h = window.innerHeight;
-      const scaleX = origin.width / w;
-      const scaleY = origin.height / h;
-      const dx = origin.left + origin.width / 2 - w / 2;
-      const dy = origin.top + origin.height / 2 - h / 2;
-      setStyle({ transform: `translate(${dx}px, ${dy}px) scale(${scaleX}, ${scaleY})`, opacity: 0.5 });
-      setTimeout(() => router.back(), 320);
+      setStyle({ ...rectFromOrigin(origin), transition: "transform .4s cubic-bezier(.3,.9,.25,1), opacity .4s ease" });
+      setTimeout(() => router.back(), 340);
     } else {
       router.back();
     }
