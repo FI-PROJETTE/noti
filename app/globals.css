@@ -127,3 +127,94 @@ a:focus:not(:focus-visible),
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* カスタム音声プレイヤー */
+.ap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--cl);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 10px 14px 10px 10px;
+  margin: 10px 0 6px;
+}
+.ap-btn {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(71, 112, 122, 0.25);
+  transition: transform 0.15s, background 0.2s;
+}
+.ap-btn:hover {
+  background: var(--cd);
+}
+.ap-btn:active {
+  transform: scale(0.92);
+}
+.ap-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.ap-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ap-track {
+  position: relative;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+.ap-rail {
+  width: 100%;
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(71, 112, 122, 0.18);
+  overflow: hidden;
+}
+.ap-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--c);
+  transition: width 0.08s linear;
+}
+.ap-track.is-dragging .ap-fill {
+  transition: none;
+}
+.ap-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2.5px solid var(--c);
+  box-shadow: 0 2px 6px rgba(71, 112, 122, 0.28);
+  transform: translate(-50%, -50%) scale(0.9);
+  transition: transform 0.15s ease;
+  pointer-events: none;
+}
+.ap-track:hover .ap-thumb,
+.ap-track.is-dragging .ap-thumb {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+.ap-time {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-browser";
 import { getCached, setCached } from "../lib/pageCache";
 import ImageViewer from "./ImageViewer";
+import AudioPlayer from "./AudioPlayer";
 
 function timeLeft(createdAt) {
   const ms = 7 * 24 * 60 * 60 * 1000 - (Date.now() - new Date(createdAt).getTime());
@@ -193,7 +194,7 @@ export default function Home() {
                 />
               )}
               {p.audio_url && (
-                <audio controls src={p.audio_url} style={{ width: "100%", margin: "8px 0" }} />
+                <AudioPlayer src={p.audio_url} initialDuration={p.audio_duration} />
               )}
               {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
               <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0", display: "flex", gap: 8 }}>
