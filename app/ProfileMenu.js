@@ -71,7 +71,6 @@ export default function ProfileMenu({ open, onClose, isMe }) {
         }));
       } catch {}
     }
-    onClose();
     router.push(path);
   }
 

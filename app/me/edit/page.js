@@ -117,9 +117,7 @@ export default function EditProfile() {
       <div
         style={{ maxWidth: 480, margin: "0 auto", padding: "20px 20px 120px" }}
       >
-        <h1 style={{ fontWeight: 900, fontSize: 20, marginBottom: 16 }}>
-          プロフィールを編集
-        </h1>
+        <h1 style={{ fontWeight: 900, fontSize: 20, marginBottom: 20, marginLeft: 36 }}>プロフィールを編集</h1>
 
         <p style={{ fontSize: 13, color: "var(--sub)", marginBottom: 8 }}>
           プレビュー

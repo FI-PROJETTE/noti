@@ -10,7 +10,9 @@ const zenMaru = Zen_Maru_Gothic({
 
 export const metadata = {
   title: "noti",
-  description: "意外な気づきをはっけんしてみた。",
+  description: "7日間だけの、小さな展示場所。",
+  manifest: "/manifest.json",
+  themeColor: "#729A9F",
 };
 
 export default function RootLayout({ children }) {
