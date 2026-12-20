@@ -29,14 +29,17 @@ Deno.serve(async (req) => {
       },
     });
 
+    const bodyText =
+      `通報された投稿：${record.post_body ?? "(本文なし)"}\n` +
+      `通報された人：${reported?.name ?? "不明"}（@${reported?.handle ?? "unknown"}）\n` +
+      `通報した人：${reporter?.name ?? "不明"}（@${reporter?.handle ?? "unknown"}）`;
+
     await client.send({
       from: Deno.env.get("GMAIL_ADDRESS")!,
       to: "ystudio924@outlook.com",
       subject: "【F.I PROJETTE】通報が届きました",
-      content:
-        `通報された投稿：${record.post_body ?? "(本文なし)"}\n` +
-        `通報された人：${reported?.name ?? "不明"}（@${reported?.handle ?? "unknown"}）\n` +
-        `通報した人：${reporter?.name ?? "不明"}（@${reporter?.handle ?? "unknown"}）`,
+      content: "auto",
+      html: `<pre style="font-family:sans-serif;white-space:pre-wrap;">${bodyText.replace(/</g, "&lt;")}</pre>`,
     });
     await client.close();
 

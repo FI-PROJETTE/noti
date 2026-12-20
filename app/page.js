@@ -38,6 +38,7 @@ export default function Home() {
   const [popId, setPopId] = useState(null);
   const [viewerId, setViewerId] = useState(null);
   const [originRect, setOriginRect] = useState(null);
+  const [activeUsers, setActiveUsers] = useState(() => getCached("home-active") ?? []);
   const router = useRouter();
   const supabase = createClient();
 
@@ -61,6 +62,34 @@ export default function Home() {
     if (error) { console.error(error); if (getCached(CACHE_KEY) === undefined) setPosts([]); return; }
     setCached(CACHE_KEY, data);
     setPosts(data);
+
+    // 7日以内の投稿数が多い順に、フォロー中の人を並べる
+    if (fIds.length > 0) {
+      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: recentPosts } = await supabase
+        .from("posts")
+        .select("user_id")
+        .in("user_id", fIds)
+        .gte("created_at", cutoff);
+
+      const countMap = {};
+      (recentPosts ?? []).forEach((p) => { countMap[p.user_id] = (countMap[p.user_id] ?? 0) + 1; });
+
+      const { data: activeProfiles } = await supabase
+        .from("profiles")
+        .select("id, name, handle, avatar_url")
+        .in("id", fIds);
+
+      const sorted = (activeProfiles ?? [])
+        .map((p) => ({ ...p, count: countMap[p.id] ?? 0 }))
+        .filter((p) => p.count > 0)
+        .sort((a, b) => b.count - a.count);
+
+      setCached("home-active", sorted);
+      setActiveUsers(sorted);
+    } else {
+      setActiveUsers([]);
+    }
   }
 
   useEffect(() => { load(); }, []);
@@ -160,6 +189,29 @@ export default function Home() {
         ))}</h1>
       </div>
       <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px" }}>
+
+        {activeUsers.length > 0 && (
+          <div style={{ display: "flex", gap: 14, overflowX: "auto", padding: "4px 2px 16px", WebkitOverflowScrolling: "touch" }}>
+            {activeUsers.map((u) => (
+              <div
+                key={u.id}
+                onClick={() => router.push(`/u/${u.handle}`)}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: "pointer", flex: "none", width: 64 }}
+              >
+                <div style={{ width: 70, height: 70, borderRadius: "50%", padding: 2, background: "linear-gradient(135deg, var(--c), var(--heart))" }}>
+                  <div style={{ width: "100%", height: "100%", borderRadius: "50%", padding: 2, background: "var(--bg)" }}>
+                    {u.avatar_url
+                      ? <img src={u.avatar_url} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
+                      : <div style={{ width: "100%", height: "100%", borderRadius: "50%", background: "var(--cl)" }} />}
+                  </div>
+                </div>
+                <div style={{ fontSize: 11, color: "var(--sub)", maxWidth: 60, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {u.name}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {posts.length === 0 && (
           <div className="card" style={{ textAlign: "center", color: "var(--sub)" }}>

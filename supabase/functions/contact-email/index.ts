@@ -1,4 +1,4 @@
-import { SMTPClient } from "https://deno.land/x/denomailer/mod.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
 Deno.serve(async (req) => {
@@ -8,7 +8,6 @@ Deno.serve(async (req) => {
 
   try {
     const { email, message } = await req.json();
-
     if (!message || !message.trim()) {
       return new Response("message is required", { status: 400, headers: corsHeaders });
     }
@@ -16,27 +15,22 @@ Deno.serve(async (req) => {
       return new Response("message too long", { status: 400, headers: corsHeaders });
     }
 
-    const client = new SMTPClient({
-      connection: {
-        hostname: "smtp.gmail.com",
-        port: 465,
-        tls: true,
-        auth: {
-          username: Deno.env.get("GMAIL_ADDRESS")!,
-          password: Deno.env.get("GMAIL_APP_PASSWORD")!,
-        },
-      },
-    });
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+    );
 
-    await client.send({
-      from: Deno.env.get("GMAIL_ADDRESS")!,
-      to: "f.iprojette.official@gmail.com",
-      subject: "【F.I PROJETTE】お問い合わせが届きました",
-      content:
-        `送信者：${email && email.trim() ? email.trim() : "(未入力)"}\n\n` +
-        `お問い合わせ内容：\n${message.trim()}`,
+    const { data: adminProfile } = await admin
+      .from("profiles").select("id").eq("handle", "noti_official").single();
+
+    if (!adminProfile) return new Response("admin not found", { status: 500, headers: corsHeaders });
+
+    const { error } = await admin.from("notifications").insert({
+      user_id: adminProfile.id,
+      type: "system",
+      message: `お問い合わせ：${email && email.trim() ? email.trim() : "(未入力)"} より「${message.trim()}」`,
     });
-    await client.close();
+    if (error) throw error;
 
     return new Response("ok", { headers: corsHeaders });
   } catch (e) {

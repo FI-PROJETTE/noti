@@ -236,3 +236,8 @@ a:focus:not(:focus-visible),
     transform: translateY(0);
   }
 }
+
+.rec-btn{position:relative;overflow:hidden;white-space:nowrap;transition:background .4s ease,color .4s ease,width .4s cubic-bezier(.3,.9,.25,1),padding .4s cubic-bezier(.3,.9,.25,1)}
+.rec-btn.recording{background:var(--heart);color:#fff}
+.rec-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#fff;margin-right:6px;animation:recPulse 1.1s ease-in-out infinite}
+@keyframes recPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
