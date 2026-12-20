@@ -53,7 +53,7 @@ export default function Home() {
 
     const { data, error } = await supabase
       .from("posts")
-      .select("id, body, image_path, image_url, created_at, user_id, profiles!posts_user_id_fkey(name, handle, avatar_path, avatar_url), likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
+      .select("id, body, image_path, image_url, audio_url, audio_duration, created_at, user_id, profiles!posts_user_id_fkey(name, handle, avatar_path, avatar_url), likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
       .in("user_id", ids)
       .order("created_at", { ascending: false });
 
@@ -191,6 +191,9 @@ export default function Home() {
                   }}
                   style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14, margin: "10px 0 6px", cursor: "zoom-in" }}
                 />
+              )}
+              {p.audio_url && (
+                <audio controls src={p.audio_url} style={{ width: "100%", margin: "8px 0" }} />
               )}
               {p.body && <p style={{ margin: "4px 0", whiteSpace: "pre-wrap" }}>{p.body}</p>}
               <div style={{ fontSize: 12, color: "var(--sub)", margin: "6px 0", display: "flex", gap: 8 }}>

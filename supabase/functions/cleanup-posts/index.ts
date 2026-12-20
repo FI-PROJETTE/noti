@@ -15,7 +15,7 @@ Deno.serve(async (req) => {
 
   const { data: old, error } = await supabase
     .from("posts")
-    .select("id, image_path")
+    .select("id, image_path, audio_path")
     .lt("created_at", cutoff);
 
   if (error) {
@@ -28,14 +28,16 @@ Deno.serve(async (req) => {
   const authHeader = "Basic " + btoa(`${privateKey}:`);
 
   for (const p of old) {
-    if (!p.image_path) continue;
-    try {
-      await fetch(`https://api.imagekit.io/v1/files/${p.image_path}`, {
-        method: "DELETE",
-        headers: { Authorization: authHeader },
-      });
-    } catch (e) {
-      console.error("imagekit delete failed", p.image_path, e);
+    const fileIds = [p.image_path, p.audio_path].filter(Boolean);
+    for (const fileId of fileIds) {
+      try {
+        await fetch(`https://api.imagekit.io/v1/files/${fileId}`, {
+          method: "DELETE",
+          headers: { Authorization: authHeader },
+        });
+      } catch (e) {
+        console.error("imagekit delete failed", fileId, e);
+      }
     }
   }
 

@@ -6,6 +6,7 @@ import { createClient } from "../lib/supabase-browser";
 import { compressImage } from "../lib/compress";
 import { uploadToImageKit } from "../lib/imagekit-upload";
 import { TERMS_TEXT, PRIVACY_TEXT } from "./legal-content";
+import { encodeToMp3Mono } from "../lib/audio-encode";
 
 let navReady = false;
 let navStyle = { left: 0, width: 0 };
@@ -112,8 +113,24 @@ function PostForm({ onDone, onClose }) {
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
   const [msg, setMsg] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [recordedBlob, setRecordedBlob] = useState(null);
+  const [recordedUrl, setRecordedUrl] = useState(null);
+  const [seconds, setSeconds] = useState(0);
   const fileRef = useRef();
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerRef = useRef(null);
   const supabase = createClient();
+
+  useEffect(() => {
+    return () => {
+      clearInterval(timerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
 
   function pickImage(e) {
     const f = e.target.files[0]; if (!f) return;
@@ -124,10 +141,55 @@ function PostForm({ onDone, onClose }) {
     if (fileRef.current) fileRef.current.value = "";
   }
 
+  async function startRecording() {
+    setMsg("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunksRef.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType });
+        setRecordedBlob(blob);
+        setRecordedUrl(URL.createObjectURL(blob));
+      };
+      mediaRecorderRef.current = mr;
+      mr.start();
+      setRecording(true);
+      setSeconds(0);
+      timerRef.current = setInterval(() => {
+        setSeconds((s) => {
+          if (s + 1 >= 30) { stopRecording(); return 30; }
+          return s + 1;
+        });
+      }, 1000);
+    } catch (err) {
+      setMsg("マイクを使用できませんでした。権限を確認してください。");
+    }
+  }
+
+  function stopRecording() {
+    clearInterval(timerRef.current);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    setRecording(false);
+  }
+
+  function clearAudio() {
+    setRecordedBlob(null);
+    setRecordedUrl(null);
+    setSeconds(0);
+  }
+
   async function submit(e) {
     e.preventDefault();
     setMsg("");
-    if (!body.trim() && !imgFile) { setMsg("画像かテキスト、どちらかを入れてください"); return; }
+    if (!body.trim() && !imgFile && !recordedBlob) {
+      setMsg("画像・音声・テキストのいずれかを入れてください");
+      return;
+    }
     setPosting(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -140,7 +202,19 @@ function PostForm({ onDone, onClose }) {
         image_path = uploaded.fileId;
         image_url = uploaded.url;
       }
-      const { error } = await supabase.from("posts").insert({ user_id: user.id, body: body.trim(), image_path, image_url });
+
+      let audio_path = null, audio_url = null, audio_duration = null;
+      if (recordedBlob) {
+        const mp3Blob = await encodeToMp3Mono(recordedBlob);
+        const uploaded = await uploadToImageKit(mp3Blob, `${Date.now()}.mp3`, `/audio/${user.id}`);
+        audio_path = uploaded.fileId;
+        audio_url = uploaded.url;
+        audio_duration = seconds;
+      }
+
+      const { error } = await supabase.from("posts").insert({
+        user_id: user.id, body: body.trim(), image_path, image_url, audio_path, audio_url, audio_duration,
+      });
       if (error) throw error;
       onDone();
     } catch (err) {
@@ -152,18 +226,39 @@ function PostForm({ onDone, onClose }) {
   return (
     <form onSubmit={submit}>
       <p style={{ fontWeight: 700, fontSize: 18, marginBottom: 14 }}>いまをシェア</p>
+
       {imgPreview && (
         <div style={{ marginBottom: 10 }}>
-          <img src={imgPreview} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14 }} />
+          <img src={imgPreview} style={{ width: "100%", aspectRatio: "4/3", objectFit: "cover", borderRadius: 14 }} alt="プレビュー" />
           <button type="button" className="ghost btn" style={{ marginTop: 6, width: "auto", padding: "6px 14px" }} onClick={clearImage}>画像をはずす</button>
         </div>
       )}
+
+      {recordedUrl && (
+        <div className="card" style={{ marginBottom: 10, padding: 12 }}>
+          <audio controls src={recordedUrl} style={{ width: "100%" }} />
+          <button type="button" className="ghost btn" style={{ marginTop: 6, width: "auto", padding: "6px 14px" }} onClick={clearAudio}>音声をはずす</button>
+        </div>
+      )}
+
       <div className="field">
-        <textarea rows={3} maxLength={300} placeholder="いまなにしてる？(画像だけでもOK)" value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
+        <textarea rows={3} maxLength={300} placeholder="いまなにしてる？(画像・音声だけでもOK)" value={body} onChange={(e) => setBody(e.target.value)} autoFocus />
       </div>
+
       <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} style={{ display: "none" }} />
-      <div style={{ display: "flex", gap: 8 }}>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={() => fileRef.current.click()}>画像を選ぶ</button>
+
+        {!recording && !recordedUrl && (
+          <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={startRecording}>🎙 録音する</button>
+        )}
+        {recording && (
+          <button type="button" className="btn" style={{ width: "auto", padding: "10px 16px", background: "var(--heart)" }} onClick={stopRecording}>
+            ● 録音中… {seconds}/30秒（タップで停止）
+          </button>
+        )}
+
         <span style={{ flex: 1 }} />
         <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={onClose}>やめる</button>
         <button className="btn" style={{ width: "auto", padding: "10px 20px" }} type="submit" disabled={posting}>{posting ? "投稿中…" : "投稿する"}</button>
