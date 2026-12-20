@@ -49,7 +49,7 @@ export default function ProfileMenu({ open, onClose, isMe }) {
     if (!open) { setShowLogoutChoice(false); setConfirmKind(null); }
   }, [open]);
 
-  function go(key) {
+  function go(key, e) {
     const routes = {
       account: "/me/account",
       profile: "/me/edit",
@@ -60,7 +60,19 @@ export default function ProfileMenu({ open, onClose, isMe }) {
       recommend: "/me/recommend",
     };
     if (key === "version") return;
-    if (routes[key]) { onClose(); router.push(routes[key]); }
+    const path = routes[key];
+    if (!path) return;
+
+    if (e) {
+      const r = e.currentTarget.getBoundingClientRect();
+      try {
+        sessionStorage.setItem("menuOrigin", JSON.stringify({
+          top: r.top, left: r.left, width: r.width, height: r.height, ts: Date.now(),
+        }));
+      } catch {}
+    }
+    onClose();
+    router.push(path);
   }
 
   async function doLogout() {
@@ -104,7 +116,7 @@ export default function ProfileMenu({ open, onClose, isMe }) {
                     key={item.key}
                     className="menu-row"
                     style={{ transitionDelay: open ? `${si * 70 + ii * 45}ms` : "0ms" }}
-                    onClick={() => go(item.key)}
+                    onClick={(e) => go(item.key, e)}
                   >
                     <span>{item.text}</span>
                     {item.trailing && <span style={{ marginLeft: "auto", color: "var(--sub)", fontSize: 13 }}>{item.trailing}</span>}

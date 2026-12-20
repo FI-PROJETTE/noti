@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { createClient } from "../../../lib/supabase-browser";
+import MorphPage from "../../MorphPage";
 
 export default function AccountInfo() {
   const [email, setEmail] = useState("");
@@ -17,18 +18,20 @@ export default function AccountInfo() {
   }, []);
 
   return (
-    <div style={{ maxWidth: 480, margin: "0 auto", padding: "40px 20px 120px" }}>
-      <h1 style={{ fontWeight: 900, fontSize: 20, marginBottom: 20 }}>アカウント情報</h1>
-      <div className="card">
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 13, color: "var(--sub)" }}>メールアドレス</div>
-          <div>{email}</div>
-        </div>
-        <div>
-          <div style={{ fontSize: 13, color: "var(--sub)" }}>登録日</div>
-          <div>{createdAt}</div>
+    <MorphPage>
+      <div style={{ maxWidth: 480, margin: "0 auto", padding: "56px 20px 120px" }}>
+        <h1 style={{ fontWeight: 900, fontSize: 20, marginBottom: 20 }}>アカウント情報</h1>
+        <div className="card">
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 13, color: "var(--sub)" }}>メールアドレス</div>
+            <div>{email}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 13, color: "var(--sub)" }}>登録日</div>
+            <div>{createdAt}</div>
+          </div>
         </div>
       </div>
-    </div>
+    </MorphPage>
   );
 }
