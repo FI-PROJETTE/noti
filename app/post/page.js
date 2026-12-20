@@ -71,7 +71,14 @@ export default function PostPage() {
           <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} style={{ display: "none" }} id="pf" />
           <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={() => fileRef.current.click()}>画像を選ぶ</button>
           <span style={{ flex: 1 }} />
-          <button className="btn" style={{ width: "auto", padding: "10px 20px" }} type="submit" disabled={posting}>{posting ? "投稿中…" : "投稿する"}</button>
+          <button
+          className="btn"
+          style={{ width: "100%", padding: "15px 24px", fontSize: 16, marginTop: 12 }}
+          type="submit"
+          disabled={posting}
+        >
+          {posting ? "投稿中…" : "投稿する"}
+        </button>
         </div>
         {msg && <div className="err">{msg}</div>}
       </form>

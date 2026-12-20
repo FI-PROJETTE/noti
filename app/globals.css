@@ -218,3 +218,21 @@ a:focus:not(:focus-visible),
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+
+/* おすすめサービス：1ブロックずつ下からフェードイン */
+.rec-item {
+  opacity: 0;
+  transform: translateY(18px);
+  animation: recRise 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes recRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

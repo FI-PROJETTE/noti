@@ -247,7 +247,7 @@ function PostForm({ onDone, onClose }) {
 
       <input ref={fileRef} type="file" accept="image/*" onChange={pickImage} style={{ display: "none" }} />
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={() => fileRef.current.click()}>画像を選ぶ</button>
 
         {!recording && !recordedUrl && (
@@ -261,8 +261,17 @@ function PostForm({ onDone, onClose }) {
 
         <span style={{ flex: 1 }} />
         <button type="button" className="ghost btn" style={{ width: "auto", padding: "10px 16px" }} onClick={onClose}>やめる</button>
-        <button className="btn" style={{ width: "auto", padding: "10px 20px" }} type="submit" disabled={posting}>{posting ? "投稿中…" : "投稿する"}</button>
       </div>
+
+      <button
+        className="btn"
+        style={{ width: "100%", padding: "15px 24px", fontSize: 16, marginTop: 12 }}
+        type="submit"
+        disabled={posting}
+      >
+        {posting ? "投稿中…" : "投稿する"}
+      </button>
+
       {msg && <div className="err">{msg}</div>}
     </form>
   );
