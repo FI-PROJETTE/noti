@@ -11,6 +11,8 @@ import { useRouter } from "next/navigation";
 
 let navReady = false;
 let navStyle = { left: 0, width: 0 };
+let navReady2 = false;
+let navStyle2 = { left: 0, width: 0 };
 
 export default function Chrome({ children }) {
   const [modal, setModal] = useState(null);
@@ -60,18 +62,23 @@ export default function Chrome({ children }) {
 
 function NavBar({ pathname }) {
   const homeRef = useRef();
+  const helloRef = useRef();
+  const chatRef = useRef();
   const searchRef = useRef();
   const notifRef = useRef();
   const meRef = useRef();
   const [style, setStyle] = useState(navStyle);
   const [squish, setSquish] = useState(false);
+  const [style2, setStyle2] = useState(navStyle2);
+  const [squish2, setSquish2] = useState(false);
   const [unread, setUnread] = useState(0);
   const supabase = createClient();
 
   const activeKey = pathname.startsWith("/u/") ? "/me" : pathname;
+  const isHomeGroup = activeKey === "/" || activeKey === "/hello" || activeKey === "/chat";
 
   useEffect(() => {
-    const map = { "/": homeRef, "/search": searchRef, "/notifications": notifRef, "/me": meRef };
+    const map = { "/": homeRef, "/hello": helloRef, "/chat": chatRef };
     const el = map[activeKey]?.current;
     if (!el) return;
 
@@ -85,6 +92,24 @@ function NavBar({ pathname }) {
     } else if (moved) {
       setSquish(true);
       const t = setTimeout(() => setSquish(false), 380);
+      return () => clearTimeout(t);
+    }
+  }, [activeKey, isHomeGroup]);
+    useEffect(() => {
+    const map2 = { "/search": searchRef, "/notifications": notifRef, "/me": meRef };
+    const el = map2[activeKey]?.current;
+    if (!el) return;
+
+    const next = { left: el.offsetLeft, width: el.offsetWidth };
+    const moved = navStyle2.left !== next.left || navStyle2.width !== next.width;
+    navStyle2 = next;
+    setStyle2(next);
+
+    if (!navReady2) {
+      navReady2 = true;
+    } else if (moved) {
+      setSquish2(true);
+      const t = setTimeout(() => setSquish2(false), 380);
       return () => clearTimeout(t);
     }
   }, [activeKey]);
@@ -107,28 +132,42 @@ function NavBar({ pathname }) {
   }, [pathname]);
 
   return (
-    <nav style={{ display: "flex", gap: 4, background: "#fff", border: "1px solid #DCE7E8", borderRadius: 99, padding: 6, boxShadow: "0 10px 30px rgba(40,70,75,.15)" }}>
-      <div className={`glass-pill${squish ? " squish" : ""}`} style={style} />
-      <Link ref={homeRef} href="/" className={activeKey === "/" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none" }}>
-        <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10" /></svg>
-        <span className="nav-label">ホーム</span>
-      </Link>
-      <Link ref={searchRef} href="/search" className={activeKey === "/search" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none" }}>
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-        <span className="nav-label">検索</span>
-      </Link>
-      <Link ref={notifRef} href="/notifications" className={activeKey === "/notifications" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none", position: "relative" }}>
-        <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8z" /><path d="M10 21a2 2 0 004 0" /></svg>
-        <span className="nav-label">通知</span>
-        {unread > 0 && (
-          <span style={{ position: "absolute", top: 4, right: 4, width: 8, height: 8, borderRadius: "50%", background: "var(--heart)" }} />
-        )}
-      </Link>
-      <Link ref={meRef} href="/me" className={activeKey === "/me" ? "active" : ""} style={{ padding: "10px 16px", borderRadius: 99, color: "#47707A", textDecoration: "none" }}>
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></svg>
-        <span className="nav-label">プロフィール</span>
-      </Link>
-    </nav>
+    <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+      <nav className="navbar">
+        {isHomeGroup && <div className={`glass-pill${squish ? " squish" : ""}`} style={style} />}
+        <Link ref={homeRef} href="/" className={activeKey === "/" ? "active" : ""}>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /></svg>
+          <span className="nav-label">ホーム</span>
+        </Link>
+        <Link ref={helloRef} href="/hello" className={`extra-tab${isHomeGroup ? " show" : ""}${activeKey === "/hello" ? " active" : ""}`}>
+          <span className="hello-dots"><i /><i /><i /></span>
+          <span className="nav-label">ハロー</span>
+        </Link>
+        <Link ref={chatRef} href="/chat" className={`extra-tab${isHomeGroup ? " show" : ""}${activeKey === "/chat" ? " active" : ""}`}>
+          <span className="chat-dots"><i /><i /><i /><i /><i /></span>
+          <span className="nav-label">リアルタイム</span>
+        </Link>
+      </nav>
+
+      <nav className="navbar">
+        {!isHomeGroup && <div className={`glass-pill${squish2 ? " squish" : ""}`} style={style2} />}
+        <Link ref={searchRef} href="/search" className={activeKey === "/search" ? "active" : ""}>
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+          <span className="nav-label">検索</span>
+        </Link>
+        <Link ref={notifRef} href="/notifications" className={activeKey === "/notifications" ? "active" : ""} style={{ position: "relative" }}>
+          <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8z" /><path d="M10 21a2 2 0 004 0" /></svg>
+          <span className="nav-label">通知</span>
+          {unread > 0 && (
+            <span style={{ position: "absolute", top: 4, right: 4, width: 8, height: 8, borderRadius: "50%", background: "var(--heart)" }} />
+          )}
+        </Link>
+        <Link ref={meRef} href="/me" className={activeKey === "/me" ? "active" : ""}>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c1-5 15-5 16 0" /></svg>
+          <span className="nav-label">プロフィール</span>
+        </Link>
+      </nav>
+    </div>
   );
 }
 
