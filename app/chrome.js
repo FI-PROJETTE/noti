@@ -14,7 +14,16 @@ let navStyle = { left: 0, width: 0 };
 
 export default function Chrome({ children }) {
   const [modal, setModal] = useState(null);
+  const [closing, setClosing] = useState(false);
   const pathname = usePathname();
+
+  function closeModal() {
+    setClosing(true);
+    setTimeout(() => {
+      setModal(null);
+      setClosing(false);
+    }, 300);
+  }
   const hideChrome = pathname === "/login" || pathname === "/signup";
 
   if (hideChrome) return <>{children}</>;
@@ -37,11 +46,11 @@ export default function Chrome({ children }) {
       </div>
 
       {modal && (
-        <div className="ov" onClick={(e) => { if (e.target === e.currentTarget) setModal(null); }}>
-          <div className="sheet">
-            {modal === "terms" && <LegalView text={TERMS_TEXT} onClose={() => setModal(null)} />}
-            {modal === "privacy" && <LegalView text={PRIVACY_TEXT} onClose={() => setModal(null)} />}
-            {modal === "post" && <PostForm onDone={() => { setModal(null); location.reload(); }} onClose={() => setModal(null)} />}
+        <div className={`ov${closing ? " closing" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+          <div className={`sheet${closing ? " closing" : ""}`}>
+            {modal === "terms" && <LegalView text={TERMS_TEXT} onClose={closeModal} />}
+            {modal === "privacy" && <LegalView text={PRIVACY_TEXT} onClose={closeModal} />}
+            {modal === "post" && <PostForm onDone={() => { setModal(null); location.reload(); }} onClose={closeModal} />}
           </div>
         </div>
       )}

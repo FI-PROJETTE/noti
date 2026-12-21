@@ -10,6 +10,15 @@ const SERVICES = [
   },
 ];
 
+const SERVICES2 = [
+  {
+    id: "coconote",
+    name: "あめ→はれ",
+    icon: "/services/am→hr.png",
+    url: "https://am-hr.com/",
+  },
+];
+
 export default function Recommend() {
   return (
     <MorphPage>
@@ -64,6 +73,55 @@ export default function Recommend() {
             </div>
           ))}
         </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {SERVICES2.map((item, index) => (
+            <div
+              key={item.id}
+              className="card rec-item"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                padding: 14,
+                borderRadius: 18,
+                animationDelay: `${index * 90}ms`,
+              }}
+            >
+              <img
+                src={item.icon}
+                alt={item.name}
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 14,
+                  objectFit: "cover",
+                  flex: "none",
+                  border: "1px solid var(--line)",
+                }}
+              />
+              <span style={{ fontWeight: 700, fontSize: 16, flex: 1, minWidth: 0 }}>{item.name}</span>
+              {item.url && (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn"
+                  style={{
+                    width: "auto",
+                    padding: "8px 16px",
+                    fontSize: 13,
+                    textDecoration: "none",
+                    flex: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  訪問する
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+
       </div>
     </MorphPage>
   );

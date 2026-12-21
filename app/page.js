@@ -1,10 +1,13 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../lib/supabase-browser";
 import { getCached, setCached } from "../lib/pageCache";
 import ImageViewer from "./ImageViewer";
 import AudioPlayer from "./AudioPlayer";
+import PullToRefresh from "./PullToRefresh";
+
+const PAGE_SIZE = 10;
 
 function timeLeft(createdAt) {
   const ms = 7 * 24 * 60 * 60 * 1000 - (Date.now() - new Date(createdAt).getTime());
@@ -31,16 +34,32 @@ const CACHE_KEY = "home-posts";
 
 export default function Home() {
   const [userId, setUserId] = useState(null);
+  const [followIds, setFollowIds] = useState([]);
   const [posts, setPosts] = useState(() => getCached(CACHE_KEY) ?? null);
   const [followingIds, setFollowingIds] = useState(new Set());
+  const [activeUsers, setActiveUsers] = useState(() => getCached("home-active") ?? []);
   const [openComments, setOpenComments] = useState(new Set());
   const [drafts, setDrafts] = useState({});
   const [popId, setPopId] = useState(null);
   const [viewerId, setViewerId] = useState(null);
   const [originRect, setOriginRect] = useState(null);
-  const [activeUsers, setActiveUsers] = useState(() => getCached("home-active") ?? []);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const sentinelRef = useRef(null);
   const router = useRouter();
   const supabase = createClient();
+
+  async function loadPage(ids, offset) {
+    const { data, error } = await supabase
+      .from("posts")
+      .select("id, body, image_path, image_url, audio_url, audio_duration, created_at, user_id, profiles!posts_user_id_fkey(name, handle, avatar_path, avatar_url), likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
+      .in("user_id", ids)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+
+    if (error) { console.error(error); return []; }
+    return data;
+  }
 
   async function load() {
     const { data: { session } } = await supabase.auth.getSession();
@@ -52,39 +71,25 @@ export default function Home() {
     const fIds = (follows ?? []).map((f) => f.followee_id);
     setFollowingIds(new Set(fIds));
     const ids = [user.id, ...fIds];
+    setFollowIds(ids);
 
-    const { data, error } = await supabase
-      .from("posts")
-      .select("id, body, image_path, image_url, audio_url, audio_duration, created_at, user_id, profiles!posts_user_id_fkey(name, handle, avatar_path, avatar_url), likes(user_id), comments(id, body, user_id, created_at, profiles!comments_user_id_fkey(name, handle))")
-      .in("user_id", ids)
-      .order("created_at", { ascending: false });
+    const first = await loadPage(ids, 0);
+    setCached(CACHE_KEY, first);
+    setPosts(first);
+    setHasMore(first.length === PAGE_SIZE);
 
-    if (error) { console.error(error); if (getCached(CACHE_KEY) === undefined) setPosts([]); return; }
-    setCached(CACHE_KEY, data);
-    setPosts(data);
-
-    // 7日以内の投稿数が多い順に、フォロー中の人を並べる
     if (fIds.length > 0) {
       const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
       const { data: recentPosts } = await supabase
-        .from("posts")
-        .select("user_id")
-        .in("user_id", fIds)
-        .gte("created_at", cutoff);
-
+        .from("posts").select("user_id").in("user_id", fIds).gte("created_at", cutoff);
       const countMap = {};
       (recentPosts ?? []).forEach((p) => { countMap[p.user_id] = (countMap[p.user_id] ?? 0) + 1; });
-
       const { data: activeProfiles } = await supabase
-        .from("profiles")
-        .select("id, name, handle, avatar_url")
-        .in("id", fIds);
-
+        .from("profiles").select("id, name, handle, avatar_url").in("id", fIds);
       const sorted = (activeProfiles ?? [])
         .map((p) => ({ ...p, count: countMap[p.id] ?? 0 }))
         .filter((p) => p.count > 0)
         .sort((a, b) => b.count - a.count);
-
       setCached("home-active", sorted);
       setActiveUsers(sorted);
     } else {
@@ -92,55 +97,59 @@ export default function Home() {
     }
   }
 
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || followIds.length === 0) return;
+    setLoadingMore(true);
+    const next = await loadPage(followIds, posts?.length ?? 0);
+    setPosts((prev) => {
+      const merged = [...(prev ?? []), ...next];
+      setCached(CACHE_KEY, merged);
+      return merged;
+    });
+    setHasMore(next.length === PAGE_SIZE);
+    setLoadingMore(false);
+  }, [followIds, posts, loadingMore, hasMore]);
+
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (!sentinelRef.current) return;
+    const observer = new IntersectionObserver(
+      (entries) => { if (entries[0].isIntersecting) loadMore(); },
+      { rootMargin: "400px" }
+    );
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [loadMore]);
 
   async function toggleLike(post) {
     const liked = post.likes.some((l) => l.user_id === userId);
-
-    // 先に画面を更新(楽観的更新)
     setPosts((prev) => prev.map((p) => {
       if (p.id !== post.id) return p;
-      return {
-        ...p,
-        likes: liked
-          ? p.likes.filter((l) => l.user_id !== userId)
-          : [...p.likes, { user_id: userId }],
-      };
+      return { ...p, likes: liked ? p.likes.filter((l) => l.user_id !== userId) : [...p.likes, { user_id: userId }] };
     }));
     if (!liked) setPopId(post.id);
-
-    // 裏側で通信
     const { error } = liked
       ? await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", userId)
       : await supabase.from("likes").insert({ post_id: post.id, user_id: userId });
-
-    // 失敗したら、元に戻す
     if (error) {
       setPosts((prev) => prev.map((p) => {
         if (p.id !== post.id) return p;
-        return {
-          ...p,
-          likes: liked
-            ? [...p.likes, { user_id: userId }]
-            : p.likes.filter((l) => l.user_id !== userId),
-        };
+        return { ...p, likes: liked ? [...p.likes, { user_id: userId }] : p.likes.filter((l) => l.user_id !== userId) };
       }));
     }
   }
 
   async function toggleFollowAuthor(authorId) {
     const wasFollowing = followingIds.has(authorId);
-
     setFollowingIds((prev) => {
       const next = new Set(prev);
       wasFollowing ? next.delete(authorId) : next.add(authorId);
       return next;
     });
-
     const { error } = wasFollowing
       ? await supabase.from("follows").delete().eq("follower_id", userId).eq("followee_id", authorId)
       : await supabase.from("follows").insert({ follower_id: userId, followee_id: authorId });
-
     if (error) {
       setFollowingIds((prev) => {
         const next = new Set(prev);
@@ -149,7 +158,7 @@ export default function Home() {
       });
       alert("通信に失敗しました。もう一度お試しください。");
     } else {
-      load(); // タイムラインに、新しくフォローした人の投稿を反映させる
+      load();
     }
   }
   function toggleComments(id) {
@@ -183,6 +192,7 @@ export default function Home() {
 
   return (
     <div>
+      <PullToRefresh onRefresh={load} />
       <div className="topbar">
         <h1 className="logo" style={{ fontSize: 22, maxWidth: 600, margin: "0 auto" }}>{[..."noti Beta"].map((c, i) => (
           <span key={i} style={{ "--i": i }}>{c === " " ? "\u00A0" : c}</span>
@@ -196,16 +206,16 @@ export default function Home() {
               <div
                 key={u.id}
                 onClick={() => router.push(`/u/${u.handle}`)}
-                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: "pointer", flex: "none", width: 64 }}
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: "pointer", flex: "none", width: 82 }}
               >
-                <div style={{ width: 70, height: 70, borderRadius: "50%", padding: 2, background: "linear-gradient(135deg, var(--c), var(--heart))" }}>
+                <div style={{ width: 72, height: 72, borderRadius: "50%", padding: 2, background: "linear-gradient(135deg, var(--c), var(--heart))" }}>
                   <div style={{ width: "100%", height: "100%", borderRadius: "50%", padding: 2, background: "var(--bg)" }}>
                     {u.avatar_url
-                      ? <img src={u.avatar_url} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
+                      ? <img src={u.avatar_url} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} loading="lazy" />
                       : <div style={{ width: "100%", height: "100%", borderRadius: "50%", background: "var(--cl)" }} />}
                   </div>
                 </div>
-                <div style={{ fontSize: 11, color: "var(--sub)", maxWidth: 60, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                <div style={{ fontSize: 11, color: "var(--sub)", maxWidth: 76, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {u.name}
                 </div>
               </div>
@@ -227,7 +237,7 @@ export default function Home() {
             <div key={p.id} className="card" style={{ marginBottom: 14 }}>
               <div onClick={() => router.push(`/u/${p.profiles.handle}`)} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
                 {p.profiles.avatar_url
-                  ? <img src={p.profiles.avatar_url} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
+                  ? <img src={p.profiles.avatar_url} loading="lazy" style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
                   : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--cl)" }} />}
                 <div>
                   <div style={{ fontWeight: 700 }}>{p.profiles.name}</div>
@@ -237,6 +247,7 @@ export default function Home() {
               {p.image_url && (
                 <img
                   src={p.image_url}
+                  loading="lazy"
                   onClick={(e) => {
                     const r = e.currentTarget.getBoundingClientRect();
                     setOriginRect({ top: r.top, left: r.left, width: r.width, height: r.height, borderRadius: 14 });
@@ -255,10 +266,7 @@ export default function Home() {
                 <span>{timeLeft(p.created_at)}</span>
               </div>
               <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                <button
-                  className={`ab${liked ? " on" : ""}${popId === p.id && liked ? " pop" : ""}`}
-                  onClick={() => toggleLike(p)}
-                >
+                <button className={`ab${liked ? " on" : ""}${popId === p.id && liked ? " pop" : ""}`} onClick={() => toggleLike(p)}>
                   <HeartIcon /> {p.likes.length}
                 </button>
                 <button className="ab" onClick={() => toggleComments(p.id)}>
@@ -303,6 +311,12 @@ export default function Home() {
             </div>
           );
         })}
+
+        {hasMore && (
+          <div ref={sentinelRef} style={{ textAlign: "center", padding: 20, color: "var(--sub)", fontSize: 13 }}>
+            {loadingMore ? "読み込み中…" : ""}
+          </div>
+        )}
       </div>
 
       {viewerPost && (

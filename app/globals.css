@@ -24,6 +24,10 @@ input:focus,textarea:focus{border-color:var(--c);box-shadow:0 0 0 4px rgba(114,1
 @keyframes fade{from{opacity:0}}
 .sheet{background:var(--bg);width:100%;max-width:600px;max-height:85vh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 20px 28px;animation:up .35s cubic-bezier(.2,1.1,.4,1) both}
 @keyframes up{from{transform:translateY(100%)}}
+.ov.closing{animation:fadeOut .28s ease both}
+@keyframes fadeOut{to{opacity:0}}
+.sheet.closing{animation:down .3s cubic-bezier(.4,0,.2,1) both}
+@keyframes down{to{transform:translateY(100%)}}
 .fab{position:fixed;bottom:16px;width:52px;height:52px;border-radius:50%;background:var(--c);color:#fff;font-size:26px;display:grid;place-items:center;box-shadow:0 10px 24px rgba(71,112,122,.4);transition:transform .15s}
 .fab:hover{transform:scale(1.08)}
 
@@ -241,3 +245,12 @@ a:focus:not(:focus-visible),
 .rec-btn.recording{background:var(--heart);color:#fff}
 .rec-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#fff;margin-right:6px;animation:recPulse 1.1s ease-in-out infinite}
 @keyframes recPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
+
+html, body { overscroll-behavior-y: contain; }
+
+.ptr-wrap{position:fixed;top:0;left:0;right:0;z-index:45;display:flex;justify-content:center;pointer-events:none}
+.ptr-badge{margin-top:10px;width:46px;height:46px;border-radius:50%;background:var(--card);box-shadow:0 6px 20px rgba(71,112,122,.25);display:grid;place-items:center;transition:opacity .15s}
+.ptr-ripple{position:absolute;inset:0;border-radius:50%;border:2px solid var(--c);opacity:.5}
+.ptr-ripple.anim{animation:ptrRipple 1.1s ease-out infinite}
+@keyframes ptrRipple{0%{transform:scale(.4);opacity:.7}100%{transform:scale(1.15);opacity:0}}
+.ptr-icon{width:20px;height:20px;color:var(--c);transition:transform .1s linear}
