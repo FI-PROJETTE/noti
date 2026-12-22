@@ -44,5 +44,14 @@ Deno.serve(async (req) => {
   const ids = old.map((p) => p.id);
   await supabase.from("posts").delete().in("id", ids);
 
-  return new Response(`deleted ${ids.length} posts`);
+  // 1か月より古い通知も、ここで一緒に削除する
+  const notifCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const { error: notifError, count } = await supabase
+    .from("notifications")
+    .delete({ count: "exact" })
+    .lt("created_at", notifCutoff);
+
+  if (notifError) console.error("notification cleanup failed", notifError);
+
+  return new Response(`deleted ${ids.length} posts, ${count ?? 0} notifications`);
 });

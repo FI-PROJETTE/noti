@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import AudioPlayer from "./AudioPlayer";
 
 const HeartIcon = () => (
   <svg viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.7-8 11-8 11z" /></svg>
@@ -26,19 +27,22 @@ export default function ImageViewer({
   const [rect, setRect] = useState(originRect ?? { top: 0, left: 0, width: 0, height: 0, borderRadius: 14 });
   const router = useRouter();
 
+  const hasImage = Boolean(post?.image_url);
+  const hasAudio = Boolean(post?.audio_url);
+
   useEffect(() => {
     const full = { top: 0, left: 0, width: window.innerWidth, height: window.innerHeight, borderRadius: 0 };
-    if (originRect) {
+    if (originRect && hasImage) {
       const id = requestAnimationFrame(() => { setRect(full); setOpen(true); });
       return () => cancelAnimationFrame(id);
     }
     setRect(full);
     setOpen(true);
-  }, []);
+  }, [hasImage]);
 
   function handleClose() {
     setClosing(true);
-    if (originRect) {
+    if (originRect && hasImage) {
       setRect(originRect);
     } else {
       const w = window.innerWidth, h = window.innerHeight;
@@ -75,18 +79,59 @@ export default function ImageViewer({
 
   return (
     <>
-      <div className={`viewer-ov${showChrome ? " show" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}>
-        <img
-          className="viewer-img"
-          src={post.image_url}
-          alt=""
-          style={{
-            top: rect.top, left: rect.left, width: rect.width, height: rect.height,
-            borderRadius: rect.borderRadius,
-            objectFit: isFullRect ? "contain" : "cover",
-            background: isFullRect ? "#000" : "transparent",
-          }}
-        />
+      <div
+        className={`viewer-ov${showChrome ? " show" : ""}`}
+        onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
+      >
+        {hasImage ? (
+          <img
+            className="viewer-img"
+            src={post.image_url}
+            alt=""
+            style={{
+              top: rect.top, left: rect.left, width: rect.width, height: rect.height,
+              borderRadius: rect.borderRadius,
+              objectFit: isFullRect ? "contain" : "cover",
+              background: isFullRect ? "#000" : "transparent",
+            }}
+          />
+        ) : hasAudio ? (
+          <div
+            className="viewer-audio"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "min(520px, calc(100% - 32px))",
+              padding: "20px 18px",
+              borderRadius: 22,
+              background: "var(--card)",
+              border: "1px solid var(--line)",
+              boxShadow: "0 16px 40px rgba(0, 0, 0, 0.35)",
+            }}
+          >
+            <AudioPlayer src={post.audio_url} initialDuration={post.audio_duration || 0} />
+          </div>
+        ) : (
+          <div
+            className="viewer-body"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: 560,
+              width: "calc(100% - 32px)",
+              maxHeight: "70vh",
+              overflowY: "auto",
+              padding: "24px 22px",
+              borderRadius: 20,
+              background: "rgba(24, 24, 27, 0.9)",
+              color: "#fff",
+              fontSize: 16,
+              lineHeight: 1.75,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+            }}
+          >
+            {post.body || "本文はありません"}
+          </div>
+        )}
       </div>
 
       {showChrome && (

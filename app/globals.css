@@ -341,3 +341,22 @@ html, body { overscroll-behavior-y: contain; }
     gap: 0;
   }
 }
+
+.search-layout{display:block}
+.search-tabs{display:flex;gap:4px;background:var(--cl);border-radius:99px;padding:4px;margin-bottom:14px}
+.search-tabs button{flex:1;padding:9px 0;border-radius:99px;font-size:14px;color:var(--cd);transition:background .2s,color .2s,font-weight .2s}
+.search-tabs button.active{background:var(--card);font-weight:700;box-shadow:0 2px 8px rgba(71,112,122,.15)}
+.search-col{display:none}
+.search-col.show{display:block}
+.search-post-thumb{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;cursor:pointer}
+.search-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+
+@media (min-width:860px){
+  .search-layout{display:grid;grid-template-columns:320px 1fr;gap:24px;align-items:start}
+  .search-tabs{display:none}
+  .search-col{display:block !important}
+}
+
+.avatar-fly{position:fixed;z-index:65;border-radius:50%;object-fit:cover;transition:all .5s cubic-bezier(.22,.9,.25,1);pointer-events:none;background:var(--cl)}
+.profile-avatar-slot{opacity:1;transition:opacity .15s ease}
+.profile-avatar-slot.hide-for-fly{opacity:0}
