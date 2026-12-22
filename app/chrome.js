@@ -18,6 +18,8 @@ export default function Chrome({ children }) {
   const [modal, setModal] = useState(null);
   const [closing, setClosing] = useState(false);
   const pathname = usePathname();
+  const activeKey = pathname.startsWith("/u/") ? "/me" : pathname;
+  const isHomeGroup = activeKey === "/" || activeKey === "/hello" || activeKey === "/chat";
 
   function closeModal() {
     setClosing(true);
@@ -42,10 +44,27 @@ export default function Chrome({ children }) {
         </div>
       </footer>
 
-      <div style={{ position: "fixed", bottom: 16, left: "50%", transform: "translateX(-50%)", display: "flex", gap: 10, alignItems: "center" }}>
+      {/* ナビバーは中央固定のまま */}
+      <div
+        style={{
+          position: "fixed",
+          bottom: 16,
+          left: "50%",
+          transform: "translateX(-50%)",
+          zIndex: 40,
+        }}
+      >
         <NavBar pathname={pathname} />
-        <button className="fab" style={{ position: "static" }} onClick={() => setModal("post")} aria-label="投稿する">＋</button>
       </div>
+
+      {/* ＋ボタンは独立して固定し、ルートに応じて上下左右にスライド */}
+      <button
+        className={`fab${!isHomeGroup ? " docked" : ""}`}
+        onClick={() => setModal("post")}
+        aria-label="投稿する"
+      >
+        ＋
+      </button>
 
       {modal && (
         <div className={`ov${closing ? " closing" : ""}`} onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>

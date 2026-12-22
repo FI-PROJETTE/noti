@@ -33,7 +33,7 @@ const SECTIONS = [
     label: "その他",
     items: [
       { key: "about", text: "運営元情報" },
-      { key: "version", text: "バージョン", trailing: "0.9.1 Beta" },
+      { key: "version", text: "バージョン", trailing: "0.9.3 Beta" },
       { key: "recommend", text: "運営者おすすめサービス" },
     ],
   },
