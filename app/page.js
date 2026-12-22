@@ -6,6 +6,7 @@ import { getCached, setCached } from "../lib/pageCache";
 import ImageViewer from "./ImageViewer";
 import AudioPlayer from "./AudioPlayer";
 import PullToRefresh from "./PullToRefresh";
+import Tutorial from "./Tutorial";
 
 const PAGE_SIZE = 10;
 
@@ -48,6 +49,7 @@ export default function Home() {
   const sentinelRef = useRef(null);
   const router = useRouter();
   const supabase = createClient();
+  const [showTutorial, setShowTutorial] = useState(false);
 
   async function loadPage(ids, offset) {
     const { data, error } = await supabase
@@ -66,6 +68,9 @@ export default function Home() {
     const user = session?.user;
     if (!user) { router.push("/login"); return; }
     setUserId(user.id);
+
+    const { data: myProfile } = await supabase.from("profiles").select("tutorial_seen").eq("id", user.id).single();
+    if (myProfile && !myProfile.tutorial_seen) setShowTutorial(true);
 
     const { data: follows } = await supabase.from("follows").select("followee_id").eq("follower_id", user.id);
     const fIds = (follows ?? []).map((f) => f.followee_id);
@@ -94,6 +99,13 @@ export default function Home() {
       setActiveUsers(sorted);
     } else {
       setActiveUsers([]);
+    }
+  }
+
+  async function closeTutorial() {
+    setShowTutorial(false);
+    if (userId) {
+      await supabase.from("profiles").update({ tutorial_seen: true }).eq("id", userId);
     }
   }
 
@@ -334,6 +346,8 @@ export default function Home() {
           onClose={() => setViewerId(null)}
         />
       )}
+
+      {showTutorial && <Tutorial onClose={closeTutorial} />}
     </div>
   );
 }

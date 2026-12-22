@@ -360,3 +360,12 @@ html, body { overscroll-behavior-y: contain; }
 .avatar-fly{position:fixed;z-index:65;border-radius:50%;object-fit:cover;transition:all .5s cubic-bezier(.22,.9,.25,1);pointer-events:none;background:var(--cl)}
 .profile-avatar-slot{opacity:1;transition:opacity .15s ease}
 .profile-avatar-slot.hide-for-fly{opacity:0}
+
+.tut-ov{position:fixed;inset:0;z-index:80;background:rgba(20,32,34,.55);display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .3s both}
+.tut-card{background:var(--bg);border-radius:28px;max-width:420px;width:100%;padding:28px 24px;text-align:center;animation:tutIn .4s cubic-bezier(.22,1,.36,1) both}
+@keyframes tutIn{from{opacity:0;transform:scale(.9) translateY(16px)}}
+.tut-icon{width:72px;height:72px;border-radius:50%;background:var(--cl);display:grid;place-items:center;margin:0 auto 18px;color:var(--c)}
+.tut-icon svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tut-dots{display:flex;gap:6px;justify-content:center;margin:20px 0}
+.tut-dots span{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .3s,width .3s}
+.tut-dots span.active{background:var(--c);width:18px;border-radius:99px}
