@@ -206,7 +206,7 @@ export default function Home() {
     <div>
       <PullToRefresh onRefresh={load} />
       <div className="topbar">
-        <h1 className="logo" style={{ fontSize: 22, maxWidth: 600, margin: "0 auto" }}>{[..."noti Beta"].map((c, i) => (
+        <h1 className="logo" style={{ fontSize: 22, maxWidth: 600, margin: "0 auto" }}>{[..."noti"].map((c, i) => (
           <span key={i} style={{ "--i": i }}>{c === " " ? "\u00A0" : c}</span>
         ))}</h1>
       </div>

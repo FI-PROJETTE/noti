@@ -41,6 +41,9 @@ export default function LoginPage() {
         <div className="sub">
           アカウントをお持ちでないですか？ <button onClick={() => router.push("/signup")}>新規登録</button>
         </div>
+        <div className="sub" style={{ marginTop: 6 }}>
+          <button onClick={() => router.push("/reset-password")}>パスワードをお忘れですか？</button>
+        </div>
       </div>
     </div>
   );

@@ -28,7 +28,7 @@ export default function Chrome({ children }) {
       setClosing(false);
     }, 300);
   }
-  const hideChrome = pathname === "/login" || pathname === "/signup";
+  const hideChrome = pathname === "/login" || pathname === "/signup" || pathname.startsWith("/reset-password");
 
   if (hideChrome) return <>{children}</>;
 
